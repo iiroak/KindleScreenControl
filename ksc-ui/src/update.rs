@@ -60,21 +60,47 @@ pub struct Release {
     digest: String,
 }
 
+// KPM compares three unsigned integers. Use [year, MMDD, revision] so
+// the suffix sorts numerically *after* the base release, unlike SemVer.
 fn version(text: &str) -> Result<[u32; 3]> {
-    let mut parts = text.split('.');
-    let mut numbers = [0; 3];
-    for n in &mut numbers {
-        let s = parts.next().ok_or(Error::Invalid)?;
-        *n = s.parse().map_err(|_| Error::Invalid)?;
-        if n.to_string() != s {
+    fn number(s: &str) -> Result<u32> {
+        let n = s.parse::<u32>().map_err(|_| Error::Invalid)?;
+        if n.to_string() != s || n == 0 {
             return Err(Error::Invalid);
         }
+        Ok(n)
     }
-    if parts.next().is_some() || !(1..=12).contains(&numbers[1]) || !(1..=31).contains(&numbers[2])
+    // These tags were already shipped on Dec 25 with the original KPM layout.
+    // Reserve them permanently so a cached old release never appears newer.
+    match text {
+        "2026.12.25" => return Ok([2026, 12, 25]),
+        "2026.12.26" => return Ok([2026, 12, 26]),
+        "2026.12.27" => return Ok([2026, 12, 27]),
+        _ => {}
+    }
+    let (date, revision) = match text.split_once('-') {
+        Some((date, rev)) => (date, number(rev)?),
+        None => (text, 0),
+    };
+    let mut parts = date.split('.');
+    let mut next = || number(parts.next().ok_or(Error::Invalid)?);
+    let (year, month, day) = (next()?, next()?, next()?);
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    let days = match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return Err(Error::Invalid),
+    };
+    if parts.next().is_some()
+        || !(1000..=9999).contains(&year)
+        || day > days
+        || revision > i32::MAX as u32
     {
         return Err(Error::Invalid);
     }
-    Ok(numbers)
+    Ok([year, month * 100 + day, revision])
 }
 
 fn filename(v: &str) -> String {
@@ -392,9 +418,47 @@ mod tests {
     use super::*;
     use flate2::{Compression, write::GzEncoder};
 
-    const NEXT: &str = "2027.1.2";
+    const NEXT: &str = "2027.1.2-1";
     fn sums(v: &str) -> String {
         format!("{}  {}\n", "a".repeat(64), filename(v))
+    }
+
+    #[test]
+    fn revisions_follow_the_calendar_and_match_kpm() {
+        let ordered = [
+            "2026.12.25",
+            "2026.12.26",
+            "2026.12.27",
+            "2026.12.25-1",
+            "2026.12.25-2",
+            "2026.12.25-10",
+            "2026.12.26-1",
+            "2026.12.27-1",
+            "2026.12.28",
+            "2026.12.28-1",
+            "2027.1.1",
+            "2027.1.1-1",
+            "2028.2.29",
+        ];
+        for pair in ordered.windows(2) {
+            let [old, new] = pair else { unreachable!() };
+            assert!(parse_latest(sums(new).as_bytes(), old).unwrap().is_some());
+            assert!(parse_latest(sums(old).as_bytes(), new).unwrap().is_none());
+        }
+        assert_eq!(version("2026.12.25-2").unwrap(), [2026, 1225, 2]);
+        assert_eq!(version("2027.1.1").unwrap(), [2027, 101, 0]);
+        for invalid in [
+            "2027.1.2-0",
+            "2027.1.2-01",
+            "2027.1.2-",
+            "2027.1.2-1-1",
+            "2027.1.2-2147483648",
+            "2027.2.29",
+            "2027.4.31",
+            "2027.0.1",
+        ] {
+            assert!(version(invalid).is_err(), "{invalid}");
+        }
     }
 
     #[test]
@@ -442,7 +506,7 @@ mod tests {
         {
             let body = match name {
                 "manifest.json" => {
-                    r#"{"manifest_version":2,"version":[2027,1,2],"id":"kindle-screen-control","supported_platforms":["kindlehf"]}"#
+                    r#"{"manifest_version":2,"version":[2027,102,1],"id":"kindle-screen-control","supported_platforms":["kindlehf"]}"#
                 }
                 BOOK => "exec /var/local/kmc/bin/kpm launch kindle-screen-control\n",
                 LIBRARY => "standalone",
@@ -548,7 +612,7 @@ mod tests {
             stage(
                 &package(dir.path()),
                 &dir.path().join("new"),
-                "2027.1.3",
+                "2027.1.2-2",
                 false
             ),
             Err(Error::Invalid)

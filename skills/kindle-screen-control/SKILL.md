@@ -93,3 +93,7 @@ Uses server-side byte-offset cursors (`since_bytes`) on current `kscd` (with `tr
 - **Estimated touch bounds (`touch_estimated: true`)**: verify tap alignment with `ksc snap --grid` before automating taps.
 - **Power key disconnects Wi-Fi**: consult `supported_keys` in `ksc doctor` before sending hardware keys; avoid short `power` presses unless intended.
 - **Older `kscd` without `settle_ms` or `since_bytes`**: `ksc` detects missing fields and falls back client-side automatically.
+
+## Release versions
+
+Use the calendar date in America/Santiago. The first tag is `vYYYY.M.D`. Repeat releases on that date use `vYYYY.M.D-1`, `-2`, and so on. Never increment the day to create a new release, including update tests. In the source repository run `./scripts/release-version.py --next`, follow the release instructions in CONTRIBUTING.md and run `./scripts/release-version.py --check` before publishing. Compare revisions numerically. A suffix is a stable daily revision.

@@ -30,7 +30,7 @@ class Packaging(unittest.TestCase):
         for binary in ("kscd", "ksc-ui"):
             (self.dist / binary).write_text("#!/bin/sh\nexit 0\n")
         self.manifest = json.loads((self.root / "packaging/kpm/manifest.json").read_text())
-        self.version = ".".join(map(str, self.manifest["version"]))
+        self.version = (self.root / "Cargo.toml").read_text().split('\nversion = "', 1)[1].split('"', 1)[0]
 
     def test_install_upgrade_and_remove(self):
         subprocess.run(["./scripts/package-release.sh"], cwd=self.root, check=True)
