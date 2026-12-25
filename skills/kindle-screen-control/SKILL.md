@@ -9,6 +9,12 @@ Use `ksc` (HTTP client to `kscd`, no SSH needed for UI/logs) whenever you need t
 
 ## 1. Check connectivity first
 
+For text-only inspection of the Amazon UI, start with `ksc inspect` alone. It requests only `/api/inspect`. Skip `doctor` in this mode because its white-screen probe fetches an image. After an intended action, use `ksc act … --no-shot` followed by `ksc inspect`.
+
+Read `windows` front to back. Each `box` is `[x, y, width, height]` in X11 pixels. A `partial` window may be clipped or covered. These are approximate window bounds, so never infer a button or safe tap from the center. Names such as `pillowAlert` and `searchBar` can identify dialogs and navigation regions. Inner labels and direct framebuffer apps are unavailable. The X11 state can be stale under SakuraReader or KOReader. Report limitations on older daemons (404) or missing X11 (503). Do not fetch a screenshot when the user requested text only.
+
+For general diagnostics with a screen probe, run
+
 ```bash
 ksc doctor
 ```

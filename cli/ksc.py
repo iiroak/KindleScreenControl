@@ -58,6 +58,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("health", help="Check daemon health")
+    sub.add_parser("inspect", help="List Kindle X11 windows and bounds as JSON without capturing pixels")
 
     p_info = sub.add_parser("info", help="Print device metadata, framebuffer, touch, battery, and running apps")
     p_info.add_argument("--compact", action="store_true", help="Output concise agent-friendly JSON summary")
@@ -277,6 +278,11 @@ def main() -> None:
         code, _, data = client.request("/api/health")
         print(data.decode("utf-8", errors="replace"))
         sys.exit(0 if code == 200 else 1)
+
+    if ns.cmd == "inspect":
+        code, report = client.inspect()
+        _print_json(report)
+        sys.exit(0 if code == 200 and report.get("ok") else 1)
 
     if ns.cmd == "info":
         code, info = client.info(refresh=True)

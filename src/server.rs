@@ -195,6 +195,16 @@ fn handle_connection(stream: TcpStream, state: AppState) -> io::Result<()> {
             )
         }
         ("GET", "/api/info") => handle_info(&mut writer, &state, &client, started),
+        ("GET", "/api/inspect") => match crate::inspect::windows() {
+            Ok(report) => {
+                state.log_activity(&client, "inspect", "", 200, started);
+                write_json(&mut writer, "200 OK", &report)
+            }
+            Err(err) => {
+                state.log_activity(&client, "inspect", "", 503, started);
+                write_error(&mut writer, "503 Service Unavailable", err)
+            }
+        },
         ("GET", "/api/screen") => handle_screen(&mut writer, &req, &state, &client, started),
         ("GET", "/api/screen/wait") => {
             handle_screen_wait(&mut writer, &req, &state, &client, started)

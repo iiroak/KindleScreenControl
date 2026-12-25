@@ -28,13 +28,13 @@ On 32-bit ARM Linux, the kernel expects a **16-byte** `struct input_event` (32-b
 
 You need a **jailbroken Kindle** with an external launcher or SSH. Use a trusted network. By default anyone who can reach port 6789 can control the reader. [Configure access](#security) before starting the server.
 
-**v2026.12.26** uses calendar versions (year.month.day). The same static ARMv7 hard-float binaries target generations 11 and 12. Earlier hardware tests cover the Paperwhite 12 only. This release and its KPM hooks still need on-device testing.
+**v2026.12.27** uses calendar versions (year.month.day). The same static ARMv7 hard-float binaries target generations 11 and 12. Earlier hardware tests cover the Paperwhite 12 only. This release and its KPM hooks still need on-device testing.
 
-Choose one installation method. All three share the same files. Back up `config.toml` before switching methods. Verify downloads with [SHA256SUMS](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26/SHA256SUMS).
+Choose one installation method. All three share the same files. Back up `config.toml` before switching methods. Verify downloads with [SHA256SUMS](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.27/SHA256SUMS).
 
 ### USB
 
-Download [KindleScreenControl-v2026.12.26-kindle.zip](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26/KindleScreenControl-v2026.12.26-kindle.zip) and extract it directly to the root of the Kindle drive (`/mnt/us/`). Your launcher must support Library scripts. Check for these paths before ejecting the drive.
+Download [KindleScreenControl-v2026.12.27-kindle.zip](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.27/KindleScreenControl-v2026.12.27-kindle.zip) and extract it directly to the root of the Kindle drive (`/mnt/us/`). Your launcher must support Library scripts. Check for these paths before ejecting the drive.
 
 - `/mnt/us/documents/KindleScreenControl.sh` — appears as a book titled **Kindle Screen Control** in your Library.
 - `/mnt/us/kindle-screen-control/` — contains `ksc-ui`, `kscd`, and helper scripts.
@@ -43,10 +43,10 @@ Safely eject the Kindle and tap **Kindle Screen Control** in your Library. On fi
 
 ### KPM
 
-With [KPM](https://github.com/KindleModding/KPM) installed, copy [kindle-screen-control_2026.12.26_kindlehf.kpkg](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26/kindle-screen-control_2026.12.26_kindlehf.kpkg) to the root of the Kindle drive **without extracting it**. Eject the drive and run these commands in a Kindle shell.
+With [KPM](https://github.com/KindleModding/KPM) installed, copy [kindle-screen-control_2026.12.27_kindlehf.kpkg](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.27/kindle-screen-control_2026.12.27_kindlehf.kpkg) to the root of the Kindle drive **without extracting it**. Eject the drive and run these commands in a Kindle shell.
 
 ```sh
-/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.26_kindlehf.kpkg
+/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.27_kindlehf.kpkg
 /var/local/kmc/bin/kpm launch kindle-screen-control
 ```
 
@@ -82,7 +82,7 @@ The outputs in `dist/` include `kscd`, `ksc-ui`, the USB ZIP, a KPM v2 package a
 
 ## Updating from the Kindle
 
-Install **v2026.12.26** once using your existing method. Earlier versions cannot update themselves. Close the app and stop the service before that first upgrade.
+From **v2026.12.26** onward, open the app on Wi-Fi to update. If you have an older version, stop the service, close the app and install **v2026.12.27** once using your existing method.
 
 When the Kindle app opens, it checks [the latest stable release](https://github.com/iiroak/KindleScreenControl/releases/latest) over HTTPS in the background. Offline checks are silent. You can retry from **About → Check for updates**. Choose **Later** to skip the download or **Install update** to continue. Keep the reader awake, on Wi-Fi and disconnected from USB.
 
@@ -115,6 +115,10 @@ Install the global `ksc` symlink (`~/.local/bin/ksc`) and agent skill (`~/.agent
 Configuration priority: CLI flags (`--url`, `--token`) > env (`KSC_URL`, `KSC_TOKEN`, `KSC_LOG`, `KSC_PRESET`) > `~/.config/ksc/config.json` (mode `600`) > defaults.
 
 #### High-level agent debugging workflow
+
+For a text-only check of the Amazon UI, run `ksc inspect` on its own. It reads the Kindle's built-in `xwininfo` output and returns JSON without capturing or transferring pixels. The separate `doctor` command includes an image probe.
+
+`windows` lists top-level windows front to back. Each `box` is `[x, y, width, height]` in X11 screen pixels. `partial` marks windows clipped by the screen or covered in part by higher windows, assuming opaque rectangles. Window names such as `searchBar` identify regions. This cannot read button labels, confirm tap targets or see apps drawing directly to the framebuffer. The X11 layout can be stale when another app owns the screen.
 
 ```bash
 export KSC_URL=http://<kindle-ip>:6789
@@ -172,6 +176,7 @@ See [skills/kindle-screen-control/SKILL.md](skills/kindle-screen-control/SKILL.m
 | `GET` | `/` | Embedded live Web UI (SSE updates, tap, drag-swipe, hold, logs, info) |
 | `GET` | `/api/health` | Liveness check |
 | `GET` | `/api/info` | Device, firmware, kernel, `/dev/fb0`, touch capabilities, battery, system CPU usage, RAM, running apps |
+| `GET` | `/api/inspect` | Amazon X11 window names, optional app IDs and pixel bounds. Returns 503 if unavailable, 404 on older daemons. |
 | `GET` | `/api/screen` | PNG screenshot (`scale`, `crop=x,y,w,h`, `invert=1`, `rotate=0|90|180|270`, `If-None-Match` → `304`) |
 | `GET` | `/api/screen/wait` | Poll until framebuffer hash changes (`since`, `timeout_ms`, `settle_ms`, `interval_ms`) |
 | `GET` | `/api/events` | Server-Sent Events (`event: frame`) on changes and `event: heartbeat` after about 7 seconds of inactivity. Add `?metrics=1` for `event: metrics` about every 2 seconds |

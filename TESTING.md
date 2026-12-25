@@ -1,6 +1,6 @@
 # Guía de pruebas en Kindle físico
 
-Esta guía permite probar **KindleScreenControl (`kscd` 2026.12.26)** en cualquier Kindle desde la **10.ª generación** (2018) en adelante y enviar un informe limpio y útil, sin exponer tu IP ni números de serie.
+Esta guía permite probar **KindleScreenControl (`kscd` 2026.12.27)** en cualquier Kindle desde la **10.ª generación** (2018) en adelante y enviar un informe limpio y útil, sin exponer tu IP ni números de serie.
 
 > **Estado actual:** los binarios están verificados contra la ABI y estructura de **13 firmwares oficiales de Amazon** (10.ª gen a 2026) y emulados en ARMv7 (`cortex-a7` y `cortex-a9`). Solo el **Paperwhite 12 (PW6)** tiene pruebas físicas previas ([docs/PW12.md](docs/PW12.md)).
 
@@ -14,18 +14,18 @@ Esta guía permite probar **KindleScreenControl (`kscd` 2026.12.26)** en cualqui
 
 Elige **una** de las tres opciones:
 
-### Opción A — Paquete USB (`KindleScreenControl-v2026.12.26-kindle.zip`)
+### Opción A — Paquete USB (`KindleScreenControl-v2026.12.27-kindle.zip`)
 1. Conecta el Kindle por USB.
-2. Descomprime `KindleScreenControl-v2026.12.26-kindle.zip` directamente en la raíz del Kindle (`/mnt/us/`), de modo que queden:
+2. Descomprime `KindleScreenControl-v2026.12.27-kindle.zip` directamente en la raíz del Kindle (`/mnt/us/`), de modo que queden:
    - `/mnt/us/kindle-screen-control/bin/{kscd,ksc-ui,start.sh,stop.sh,status.sh,diag.sh}`
    - `/mnt/us/documents/KindleScreenControl.sh`
 3. Expulsa el Kindle de forma segura y abre **Kindle Screen Control** desde la Biblioteca.
 
-### Opción B — KPM (`kindle-screen-control_2026.12.26_kindlehf.kpkg`)
+### Opción B — KPM (`kindle-screen-control_2026.12.27_kindlehf.kpkg`)
 Con KPM instalado, copia el archivo sin descomprimir a la raíz de la unidad. Expúlsala y ejecuta en el Kindle lo siguiente.
 
 ```sh
-/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.26_kindlehf.kpkg
+/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.27_kindlehf.kpkg
 /var/local/kmc/bin/kpm launch kindle-screen-control
 ```
 

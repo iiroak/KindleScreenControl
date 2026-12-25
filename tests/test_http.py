@@ -64,11 +64,19 @@ class HttpTests(unittest.TestCase):
     def test_public_ui_and_auth(self):
         for path in ["/", "/style.css", "/app.js", "/api/health"]:
             self.assertTrue(self.request(path, auth=False))
-        for path in ["/api/logs", "/api/info", "/api/events", "/api/screen"]:
+        for path in ["/api/logs", "/api/info", "/api/inspect", "/api/events", "/api/screen"]:
             self.request(path, 401, auth=False)
         self.request("/api/info", 403, Origin="https://unrelated.invalid")
         self.assertIn("input", json.loads(self.request("/api/info")))
         self.assertTrue(json.loads(self.cli("health").stdout)["ok"])
+
+    def test_inspect_without_kindle_x11(self):
+        self.request("/api/inspect", 403, Origin="https://unrelated.invalid")
+        report = json.loads(self.request("/api/inspect", 503))
+        self.assertFalse(report["ok"])
+        result = self.cli("inspect")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error", json.loads(result.stdout))
 
     def test_cpu_and_memory_metrics(self):
         info = json.loads(self.cli("info").stdout)

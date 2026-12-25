@@ -6,6 +6,7 @@ mod activity;
 mod delta;
 mod fb;
 mod input;
+mod inspect;
 mod live;
 mod server;
 mod sysinfo;
