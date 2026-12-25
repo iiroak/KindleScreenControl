@@ -520,6 +520,11 @@ class AgentMockAndLegacyFallbackTests(unittest.TestCase):
             def do_GET(self):
                 parsed = urllib.parse.urlparse(self.path)
                 qs = urllib.parse.parse_qs(parsed.query)
+                if parsed.path == "/api/inspect" and not legacy:
+                    return self._send_json({
+                        "ok": True, "source": "x11", "screen_width": 160, "screen_height": 120,
+                        "windows": [{"name": "searchBar", "box": [0, 0, 160, 12], "partial": False}],
+                    })
                 if parsed.path == "/api/health":
                     return self._send_json({"ok": True, "version": "0.1.0" if legacy else "0.2.0"})
                 if parsed.path == "/api/info":
@@ -610,6 +615,20 @@ class AgentMockAndLegacyFallbackTests(unittest.TestCase):
         if check and res.returncode != 0:
             self.fail(f"ksc {args} failed ({res.returncode}): {res.stdout} {res.stderr}")
         return res
+
+    def test_inspect_never_falls_back_to_screenshot(self):
+        for legacy in (False, True):
+            srv, _ = self._start_mock_server(legacy=legacy)
+            url = f"http://127.0.0.1:{srv.server_port}"
+            with self.subTest(legacy=legacy), tempfile.TemporaryDirectory() as tmp:
+                res = self._run_cli(url, tmp, "inspect", check=False)
+                report = json.loads(res.stdout)
+                self.assertEqual(res.returncode, int(legacy))
+                if legacy:
+                    self.assertIn("Update", report["error"])
+                else:
+                    self.assertEqual(report["windows"][0]["box"], [0, 0, 160, 12])
+                self.assertFalse((Path(tmp) / "shots").exists())
 
     def test_act_tap_swipe_key_and_run_sequence(self):
         srv, state = self._start_mock_server(legacy=False)

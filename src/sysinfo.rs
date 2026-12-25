@@ -446,7 +446,14 @@ pub(crate) fn run_tool_timeout(
     for (k, v) in env {
         cmd.env(k, v);
     }
-    let mut child = cmd.spawn()?;
+    wait_tool(cmd.spawn()?, program, timeout_ms)
+}
+
+pub(crate) fn wait_tool(
+    mut child: std::process::Child,
+    program: &str,
+    timeout_ms: u64,
+) -> io::Result<()> {
     let deadline = Instant::now() + Duration::from_millis(timeout_ms);
     loop {
         if let Some(status) = child.try_wait()? {

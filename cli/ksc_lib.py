@@ -492,6 +492,13 @@ class KscClient:
             self._info_cache = parsed
         return code, parsed
 
+    def inspect(self) -> tuple[int, dict[str, Any]]:
+        """Read Kindle X11 window metadata without requesting any pixels."""
+        code, _, data = self.request("/api/inspect", timeout=5)
+        if code == 404:
+            return code, {"ok": False, "error": "This kscd lacks /api/inspect. Update the daemon."}
+        return code, _parse_json_bytes(data)
+
     def screen_dimensions(self, rotate: int | None = None) -> tuple[int, int] | None:
         code, info = self.info()
         if code != 200:

@@ -11,7 +11,7 @@ assignees: ''
 - **Firmware (`/etc/prettyversion.txt`):** <!-- ej. 5.18.1.1.1 / 5.19.2 / 5.20.3 -->
 - **Kernel (`uname -r`):** <!-- ej. 4.1.15-lab126 / 4.9.77-lab126 / 5.15.41-lab126 -->
 - **Método de lanzamiento:** <!-- USB (.sh) / KPM / KUAL / SSH -->
-- **Versión de `kscd`:** <!-- ej. 2026.12.26 -->
+- **Versión de `kscd`:** <!-- ej. 2026.12.27 -->
 
 ## Resultados de pruebas
 Marca `OK`, `FALLO`, `N/A` o `No probado`:
