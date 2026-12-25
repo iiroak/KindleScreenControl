@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Page } from "../page.slint";
+import { Theme } from "../theme.slint";
+
+export component AboutPage inherits Page {
+    in property <bool> is-en: false;
+    in property <string> app-version: "2026.12.25";
+
+    Text {
+        text: "KindleScreenControl";
+        font-family: Theme.font-serif;
+        font-size: root.root-height * 0.038;
+        color: Theme.ink;
+        horizontal-alignment: center;
+    }
+
+    Text {
+        text: "v" + root.app-version;
+        font-family: Theme.font-sans;
+        font-size: root.root-height * 0.02;
+        color: Theme.ink-muted;
+        horizontal-alignment: center;
+    }
+
+    Text {
+        text: root.is-en
+            ? "Open-source remote screen control, evdev touch injection, live web viewer, and debugging tool for modern Kindles. Runs standalone with no KUAL dependency and works even when the stock Amazon UI is stopped."
+            : "Herramienta libre de control remoto de pantalla, inyección táctil evdev, visor web en vivo y depuración para Kindles modernos. Funciona de forma independiente sin KUAL, incluso cuando la interfaz de Amazon está detenida.";
+        font-family: Theme.font-sans;
+        font-size: root.root-height * 0.019;
+        color: Theme.ink-secondary;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+
+    Rectangle {
+        border-width: 2px;
+        border-color: Theme.border;
+        border-radius: 10px;
+        background: Theme.bg-subtle;
+        height: info-col.preferred-height;
+
+        info-col := VerticalLayout {
+            padding: root.root-height * 0.02;
+            spacing: root.root-height * 0.009;
+
+            Text {
+                text: (root.is-en ? "Author: " : "Autor: ") + "iiroak";
+                font-family: Theme.font-sans;
+                font-size: root.root-height * 0.019;
+                color: Theme.ink;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: (root.is-en ? "Built with: " : "Tecnología: ") + "Rust + Slint (E-Ink)";
+                font-family: Theme.font-sans;
+                font-size: root.root-height * 0.019;
+                color: Theme.ink;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: (root.is-en ? "License: " : "Licencia: ") + "GNU GPL-3.0-only";
+                font-family: Theme.font-sans;
+                font-size: root.root-height * 0.019;
+                color: Theme.ink;
+                horizontal-alignment: center;
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.border-disabled;
+            }
+
+            Text {
+                text: root.is-en ? "GitHub Repository" : "Repositorio en GitHub";
+                font-family: Theme.font-sans;
+                font-size: root.root-height * 0.0165;
+                color: Theme.ink-muted;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: "https://github.com/iiroak/KindleScreenControl";
+                font-family: Theme.font-serif;
+                font-size: root.root-height * 0.0195;
+                color: Theme.ink;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+        }
+    }
+
+    Text {
+        text: root.is-en
+            ? "The source code is free and open on GitHub. If you find it useful, visit the repository and leave a star!"
+            : "El código es libre y está disponible en GitHub. Si te resultó útil, visítalo y deja tu estrella.";
+        font-family: Theme.font-sans;
+        font-size: root.root-height * 0.0185;
+        color: Theme.ink-secondary;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+}

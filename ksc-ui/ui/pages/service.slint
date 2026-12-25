@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Button } from "../button.slint";
+import { Page } from "../page.slint";
+import { Theme } from "../theme.slint";
+
+export component ServicePage inherits Page {
+    in property <bool> is-en: false;
+    in property <bool> running: false;
+    in property <string> pid-text: "—";
+    in property <string> service-url: "http://127.0.0.1:6789";
+    in property <string> bind-label: "Red local (Wi-Fi)";
+    in property <string> rotate-label: "Automática";
+    in property <bool> auth-enabled: false;
+    in property <bool> busy: false;
+
+    callback toggle-service();
+    callback restart-service();
+
+    // Status banner
+    Rectangle {
+        border-width: 2px;
+        border-color: Theme.border;
+        border-radius: 10px;
+        background: root.running ? Theme.ink : Theme.bg-subtle;
+        height: root.root-height * 0.095;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: root.root-height * 0.005;
+
+            Text {
+                text: root.running
+                    ? (root.is-en ? "SERVICE ACTIVE" : "SERVICIO ACTIVO")
+                    : (root.is-en ? "SERVICE STOPPED" : "SERVICIO DETENIDO");
+                font-family: Theme.font-sans;
+                font-size: root.root-height * 0.025;
+                font-weight: 700;
+                color: root.running ? Theme.bg : Theme.ink;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: root.running ? ("PID " + root.pid-text + " · " + root.service-url) : root.service-url;
+                font-family: Theme.font-sans;
+                font-size: root.root-height * 0.019;
+                color: root.running ? Theme.bg-subtle : Theme.ink-muted;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    // Active summary
+    VerticalLayout {
+        spacing: root.root-height * 0.006;
+
+        Text {
+            text: (root.is-en ? "Access: " : "Acceso: ") + root.bind-label;
+            font-family: Theme.font-sans;
+            font-size: root.root-height * 0.021;
+            color: Theme.ink-secondary;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: (root.is-en ? "Rotation: " : "Rotación: ")
+                + root.rotate-label
+                + (root.is-en ? " · Access code: " : " · Código: ")
+                + (root.auth-enabled
+                    ? (root.is-en ? "Enabled" : "Activado")
+                    : (root.is-en ? "Disabled" : "Desactivado"));
+            font-family: Theme.font-sans;
+            font-size: root.root-height * 0.019;
+            color: Theme.ink-muted;
+            horizontal-alignment: center;
+        }
+    }
+
+    // Actions
+    Button {
+        root-height: root.root-height;
+        primary: !root.running;
+        disabled: root.busy;
+        text: root.busy
+            ? (root.is-en ? "Working..." : "Procesando...")
+            : (root.running
+                ? (root.is-en ? "Disable service" : "Deshabilitar servicio")
+                : (root.is-en ? "Enable service" : "Habilitar servicio"));
+        clicked => {
+            root.toggle-service();
+        }
+    }
+
+    Button {
+        root-height: root.root-height;
+        disabled: root.busy || !root.running;
+        text: root.is-en ? "Restart service" : "Reiniciar servicio";
+        clicked => {
+            root.restart-service();
+        }
+    }
+
+    Text {
+        text: root.is-en
+            ? "Open the address above in a browser on your computer or phone to view and control this Kindle."
+            : "Abre la dirección indicada en el navegador de tu ordenador o móvil para ver y controlar la pantalla.";
+        font-family: Theme.font-sans;
+        font-size: root.root-height * 0.018;
+        color: Theme.ink-muted;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+}

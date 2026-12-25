@@ -1,0 +1,30 @@
+[workspace]
+members = ["ksc-ui"]
+
+[package]
+name = "kscd"
+version = "2026.12.25"
+edition = "2021"
+description = "Open-source screen capture, evdev input injection, and debugging daemon for modern Kindle e-readers"
+license = "GPL-3.0-only"
+repository = "https://github.com/iiroak/KindleScreenControl"
+
+[[bin]]
+name = "kscd"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+png = "0.17"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[patch.crates-io]
+slint-backend-kindle = { git = "https://github.com/KindleTweaks/slint-kindle-backend-patch" }

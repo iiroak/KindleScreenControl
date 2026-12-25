@@ -1,0 +1,12 @@
+{
+  "manifest_version": 2,
+  "id": "kindle-screen-control",
+  "name": "Kindle Screen Control",
+  "author": "KindleScreenControl Contributors",
+  "description": "Control de pantalla, entrada evdev y servidor web para Kindle con interfaz gráfica integrada",
+  "version": [2026, 12, 25],
+  "dependencies": [],
+  "supported_platforms": [
+    "kindlehf"
+  ]
+}

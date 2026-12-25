@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- See NOTICE for the attribution requirement under GPLv3 section 7(b). -->
+<extension>
+    <information>
+        <name>KindleScreenControl</name>
+        <version>2026.12.25</version>
+        <author>KindleScreenControl Contributors</author>
+        <id>kindle-screen-control</id>
+    </information>
+    <menus>
+        <menu type="json" dynamic="true">menu.json</menu>
+    </menus>
+</extension>

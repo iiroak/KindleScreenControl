@@ -1,0 +1,400 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Background } from "background.slint";
+import { Button } from "button.slint";
+import { Card } from "card.slint";
+import { Theme } from "theme.slint";
+import { ServicePage } from "pages/service.slint";
+import { OptionsPage } from "pages/options.slint";
+import { SecurityPage } from "pages/security.slint";
+import { DiagnosticsPage } from "pages/diagnostics.slint";
+import { AboutPage } from "pages/about.slint";
+
+export component AppWindow inherits Window {
+    background: Theme.bg;
+    title: "Kindle Screen Control";
+
+    in property <string> app-version: "2026.12.25";
+    in property <bool> is-en: false;
+    in property <bool> running: false;
+    in property <string> pid-text: "—";
+    in property <string> status-subtitle: "Detenido";
+    in property <string> wifi-ip: "N/D";
+    in property <string> service-url: "http://127.0.0.1:6789";
+    in property <string> bind-label: "Red local (Wi-Fi)";
+    in property <string> rotate-label: "Automática";
+    in property <bool> auth-enabled: false;
+    in property <string> token-value: "";
+    in property <string> firmware: "N/D";
+    in property <string> kernel: "N/D";
+    in property <string> battery: "N/D";
+    in property <string> memory: "N/D";
+    in property <string> log-tail: "Sin registros todavía.";
+    in property <bool> busy: false;
+
+    in-out property <int> draft-port: 6789;
+    in-out property <bool> draft-lan: true;
+    in-out property <bool> draft-en: false;
+    in-out property <string> draft-rotate-key: "auto";
+
+    in-out property <string> view: "home";
+    in-out property <bool> show-dialog: false;
+    in-out property <string> dialog-title: "Aviso";
+    in-out property <string> dialog-message: "";
+
+    callback quit();
+    callback toggle-service();
+    callback restart-service();
+    callback cycle-rotate();
+    callback save-options();
+    callback toggle-auth();
+    callback regenerate-token();
+    callback refresh-status();
+    callback clear-logs();
+    callback open-options();
+
+    Background {}
+
+    // Top-right close / back button
+    Rectangle {
+        x: root.width - self.width - root.width * 0.04;
+        y: root.height * 0.025;
+        width: Math.min(root.width * 0.11, root.height * 0.075);
+        height: self.width;
+        border-width: 2px;
+        border-color: Theme.border;
+        border-radius: root.width * 0.015;
+        background: nav-touch.pressed ? Theme.bg-pressed : Theme.bg;
+
+        nav-touch := TouchArea {
+            clicked => {
+                if (root.view == "home") {
+                    root.quit();
+                } else {
+                    root.view = "home";
+                }
+            }
+        }
+
+        if root.view == "home": Path {
+            x: parent.width * 0.27;
+            y: parent.height * 0.27;
+            width: parent.width * 0.46;
+            height: parent.height * 0.46;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: Theme.ink;
+            stroke-width: 2.5px;
+            commands: "M 5 5 L 19 19 M 19 5 L 5 19";
+        }
+
+        if root.view != "home": Path {
+            x: parent.width * 0.24;
+            y: parent.height * 0.24;
+            width: parent.width * 0.52;
+            height: parent.height * 0.52;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: Theme.ink;
+            stroke-width: 2.4px;
+            commands: "M 19 12 L 5 12 M 11 6 L 5 12 L 11 18";
+        }
+    }
+
+    // Subpage header title (translated dynamically)
+    if root.view != "home": Text {
+        x: root.width * 0.05;
+        y: root.height * 0.036;
+        width: root.width * 0.76;
+        text: root.view == "service"
+            ? (root.is-en ? "Service Control" : "Control del servicio")
+            : (root.view == "options"
+                ? (root.is-en ? "Options & Network" : "Opciones y red")
+                : (root.view == "security"
+                    ? (root.is-en ? "Security (Code)" : "Seguridad (Código)")
+                    : (root.view == "diagnostics"
+                        ? (root.is-en ? "Status & Logs" : "Estado y registros")
+                        : (root.is-en ? "About" : "Acerca de"))));
+        font-family: Theme.font-serif;
+        font-size: Math.min(root.width * 0.058, root.height * 0.042);
+        color: Theme.ink;
+        overflow: elide;
+    }
+
+    if root.view != "home": Rectangle {
+        x: root.width * 0.05;
+        y: root.height * 0.088;
+        width: root.width * 0.75;
+        height: 2px;
+        background: Theme.border;
+    }
+
+    // Home hero heading with explicit bounding box so it never overlaps cards
+    if root.view == "home": Rectangle {
+        x: root.width * 0.05;
+        y: root.height * 0.105;
+        width: root.width * 0.9;
+        height: root.height * 0.205;
+
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            alignment: center;
+            spacing: root.height * 0.012;
+
+            Text {
+                text: "Kindle Screen Control";
+                font-family: Theme.font-serif;
+                font-size: Math.min(root.width * 0.09, root.height * 0.068);
+                color: Theme.ink;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.is-en
+                    ? "Remote screen control & debugging"
+                    : "Control remoto y depuración para tu Kindle";
+                font-family: Theme.font-sans;
+                font-size: Math.min(root.width * 0.039, root.height * 0.027);
+                color: Theme.ink-secondary;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.status-subtitle;
+                font-family: Theme.font-sans;
+                font-size: Math.min(root.width * 0.031, root.height * 0.021);
+                color: root.running ? Theme.ink : Theme.ink-muted;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    // Main content container
+    Rectangle {
+        x: root.width * 0.05;
+        y: root.view == "home" ? root.height * 0.33 : root.height * 0.125;
+        width: root.width * 0.9;
+        height: root.height - self.y - root.height * 0.078;
+
+        if root.view == "home": VerticalLayout {
+            spacing: root.height * 0.015;
+            alignment: start;
+
+            Card {
+                root-height: root.height;
+                title: root.is-en ? "Service Control" : "Control del servicio";
+                description: root.running
+                    ? (root.is-en
+                        ? "Running (PID " + root.pid-text + ") · Enable, disable or restart"
+                        : "Activo (PID " + root.pid-text + ") · Habilitar, deshabilitar o reiniciar")
+                    : (root.is-en
+                        ? "Stopped · Enable, disable or restart kscd"
+                        : "Detenido · Habilitar, deshabilitar o reiniciar kscd");
+                clicked => {
+                    root.refresh-status();
+                    root.view = "service";
+                }
+            }
+
+            Card {
+                root-height: root.height;
+                title: root.is-en ? "Options & Network" : "Opciones y red";
+                description: root.is-en
+                    ? "Port, network scope, rotation & language"
+                    : "Puerto, red, rotación e idioma";
+                clicked => {
+                    root.open-options();
+                    root.view = "options";
+                }
+            }
+
+            Card {
+                root-height: root.height;
+                title: root.is-en ? "Security (Code)" : "Seguridad (Código)";
+                description: root.auth-enabled
+                    ? (root.is-en
+                        ? "Protection enabled · View or change code"
+                        : "Protección activa · Ver o cambiar código")
+                    : (root.is-en
+                        ? "Protect access with an easy access code"
+                        : "Proteger el acceso con un código fácil");
+                clicked => {
+                    root.view = "security";
+                }
+            }
+
+            Card {
+                root-height: root.height;
+                title: root.is-en ? "Status & Logs" : "Estado y registros";
+                description: root.is-en
+                    ? "IP, battery, memory & kscd logs"
+                    : "IP, batería, memoria y registros de kscd";
+                clicked => {
+                    root.refresh-status();
+                    root.view = "diagnostics";
+                }
+            }
+
+            Card {
+                root-height: root.height;
+                title: root.is-en ? "About" : "Acerca de";
+                description: root.is-en
+                    ? "Project info, author & GitHub repository"
+                    : "Sobre el proyecto, autor y repositorio en GitHub";
+                clicked => {
+                    root.view = "about";
+                }
+            }
+        }
+
+        if root.view == "service": VerticalLayout {
+            alignment: start;
+
+            ServicePage {
+                root-height: root.height;
+                is-en: root.is-en;
+                running: root.running;
+                pid-text: root.pid-text;
+                service-url: root.service-url;
+                bind-label: root.bind-label;
+                rotate-label: root.rotate-label;
+                auth-enabled: root.auth-enabled;
+                busy: root.busy;
+                toggle-service => { root.toggle-service(); }
+                restart-service => { root.restart-service(); }
+            }
+        }
+
+        if root.view == "options": VerticalLayout {
+            alignment: start;
+
+            OptionsPage {
+                root-height: root.height;
+                draft-port <=> root.draft-port;
+                draft-lan <=> root.draft-lan;
+                draft-en <=> root.draft-en;
+                draft-rotate-key <=> root.draft-rotate-key;
+                busy: root.busy;
+                cycle-rotate => { root.cycle-rotate(); }
+                save-options => { root.save-options(); }
+            }
+        }
+
+        if root.view == "security": VerticalLayout {
+            alignment: start;
+
+            SecurityPage {
+                root-height: root.height;
+                is-en: root.is-en;
+                auth-enabled: root.auth-enabled;
+                token-value: root.token-value;
+                busy: root.busy;
+                toggle-auth => { root.toggle-auth(); }
+                regenerate-token => { root.regenerate-token(); }
+            }
+        }
+
+        if root.view == "diagnostics": VerticalLayout {
+            alignment: start;
+
+            DiagnosticsPage {
+                root-height: root.height;
+                is-en: root.is-en;
+                wifi-ip: root.wifi-ip;
+                service-url: root.service-url;
+                firmware: root.firmware;
+                kernel: root.kernel;
+                battery: root.battery;
+                memory: root.memory;
+                log-tail: root.log-tail;
+                refresh-status => { root.refresh-status(); }
+                clear-logs => { root.clear-logs(); }
+            }
+        }
+
+        if root.view == "about": VerticalLayout {
+            alignment: start;
+
+            AboutPage {
+                root-height: root.height;
+                is-en: root.is-en;
+                app-version: root.app-version;
+            }
+        }
+    }
+
+    // Footer
+    Text {
+        x: 0;
+        y: root.height * 0.942;
+        width: root.width;
+        text: "KindleScreenControl | v" + root.app-version;
+        font-family: Theme.font-sans;
+        font-size: Math.min(root.width * 0.032, root.height * 0.02);
+        color: Theme.ink-muted;
+        horizontal-alignment: center;
+    }
+
+    // Modal dialog overlay (opaque backdrop avoids alpha-blending ghosting on E-Ink)
+    if root.show-dialog: TouchArea {
+        clicked => {}
+
+        Rectangle {
+            background: Theme.bg-backdrop;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    background: Theme.bg;
+                    border-radius: root.width * 0.035;
+                    width: root.width * 0.84;
+                    border-width: 3px;
+                    border-color: Theme.border;
+
+                    VerticalLayout {
+                        padding: root.width * 0.06;
+                        spacing: root.height * 0.024;
+
+                        Text {
+                            text: root.dialog-title;
+                            font-family: Theme.font-serif;
+                            font-size: Math.min(root.width * 0.065, root.height * 0.036);
+                            color: Theme.ink;
+                            overflow: elide;
+                        }
+
+                        Text {
+                            text: root.dialog-message;
+                            font-family: Theme.font-sans;
+                            font-size: Math.min(root.width * 0.034, root.height * 0.021);
+                            color: Theme.ink-secondary;
+                            wrap: word-wrap;
+                            overflow: elide;
+                        }
+
+                        Button {
+                            root-height: root.height * 0.9;
+                            primary: true;
+                            text: root.is-en ? "OK" : "Aceptar";
+                            clicked => {
+                                root.show-dialog = false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

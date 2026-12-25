@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Button } from "../button.slint";
+import { Page } from "../page.slint";
+import { Theme } from "../theme.slint";
+
+export component DiagnosticsPage inherits Page {
+    in property <bool> is-en: false;
+    in property <string> wifi-ip: "N/D";
+    in property <string> service-url: "N/D";
+    in property <string> firmware: "N/D";
+    in property <string> kernel: "N/D";
+    in property <string> battery: "N/D";
+    in property <string> memory: "N/D";
+    in property <string> log-tail: "Sin registros todavía.";
+
+    callback refresh-status();
+    callback clear-logs();
+
+    VerticalLayout {
+        spacing: root.root-height * 0.006;
+
+        Text {
+            text: (root.is-en ? "Wi-Fi IP: " : "IP Wi-Fi: ") + root.wifi-ip;
+            font-family: Theme.font-sans;
+            font-size: root.root-height * 0.02;
+            color: Theme.ink;
+            overflow: elide;
+        }
+        Text {
+            text: "URL: " + root.service-url;
+            font-family: Theme.font-sans;
+            font-size: root.root-height * 0.02;
+            color: Theme.ink;
+            overflow: elide;
+        }
+        Text {
+            text: "Firmware: " + root.firmware + " · Kernel: " + root.kernel;
+            font-family: Theme.font-sans;
+            font-size: root.root-height * 0.0185;
+            color: Theme.ink-secondary;
+            overflow: elide;
+        }
+        Text {
+            text: (root.is-en ? "Battery: " : "Batería: ") + root.battery + " · RAM: " + root.memory;
+            font-family: Theme.font-sans;
+            font-size: root.root-height * 0.0185;
+            color: Theme.ink-secondary;
+            overflow: elide;
+        }
+    }
+
+    Rectangle {
+        border-width: 2px;
+        border-color: Theme.border;
+        border-radius: 8px;
+        background: Theme.bg-subtle;
+        height: root.root-height * 0.28;
+        clip: true;
+
+        Text {
+            x: root.root-height * 0.014;
+            y: root.root-height * 0.012;
+            width: parent.width - root.root-height * 0.028;
+            height: parent.height - root.root-height * 0.024;
+            text: root.log-tail;
+            font-family: Theme.font-sans;
+            font-size: root.root-height * 0.0165;
+            color: Theme.ink-secondary;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+    }
+
+    HorizontalLayout {
+        spacing: root.root-height * 0.012;
+
+        Button {
+            root-height: root.root-height * 0.9;
+            primary: true;
+            text: root.is-en ? "Refresh" : "Actualizar";
+            clicked => { root.refresh-status(); }
+        }
+        Button {
+            root-height: root.root-height * 0.9;
+            text: root.is-en ? "Clear log" : "Limpiar registro";
+            clicked => { root.clear-logs(); }
+        }
+    }
+}

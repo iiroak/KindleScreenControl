@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Theme } from "theme.slint";
+
+export component Button {
+    in property <string> text: "Aceptar";
+    in property <bool> disabled: false;
+    in property <bool> primary: false;
+    in property <length> root-height: 1000px;
+    in property <float> font-scale: 0.025;
+    callback clicked();
+
+    height: root-height * 0.078;
+
+    btn-touch := TouchArea {
+        enabled: !root.disabled;
+        clicked => {
+            if (!root.disabled) {
+                root.clicked();
+            }
+        }
+
+        Rectangle {
+            border-color: root.disabled ? Theme.border-disabled : Theme.border;
+            border-width: root.disabled ? 1px : 2px;
+            border-radius: 12px;
+            height: root.height;
+            background: root.disabled
+                ? Theme.bg-subtle
+                : (root.primary
+                    ? (btn-touch.pressed ? Theme.bg-primary-pressed : Theme.ink)
+                    : (btn-touch.pressed ? Theme.bg-pressed : Theme.bg));
+
+            HorizontalLayout {
+                alignment: center;
+                padding-left: root-height * 0.016;
+                padding-right: root-height * 0.016;
+
+                Text {
+                    font-size: root-height * root.font-scale;
+                    font-family: Theme.font-serif;
+                    text: root.text;
+                    color: root.disabled
+                        ? Theme.border-disabled
+                        : (root.primary ? Theme.bg : Theme.ink);
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}

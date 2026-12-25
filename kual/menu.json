@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "name": "KindleScreenControl",
+      "priority": 1,
+      "items": [
+        {
+          "name": "Start kscd (port 6789)",
+          "action": "/mnt/us/extensions/kindle-screen-control/bin/start.sh",
+          "exitmenu": false,
+          "refresh": false,
+          "status": false
+        },
+        {
+          "name": "Stop kscd",
+          "action": "/mnt/us/extensions/kindle-screen-control/bin/stop.sh",
+          "exitmenu": false,
+          "refresh": false,
+          "status": false
+        },
+        {
+          "name": "Generate diagnostic report",
+          "action": "/mnt/us/extensions/kindle-screen-control/bin/diag.sh",
+          "exitmenu": false,
+          "refresh": false,
+          "status": false
+        }
+      ]
+    }
+  ]
+}

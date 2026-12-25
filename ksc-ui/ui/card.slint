@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Theme } from "theme.slint";
+
+export component Card {
+    in property <string> title: "Título";
+    in property <string> description: "Descripción";
+    in property <length> root-height: 1000px;
+    callback clicked();
+
+    height: root-height * 0.098;
+
+    card-touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+
+        Rectangle {
+            border-color: Theme.border;
+            border-width: 2px;
+            border-radius: 12px;
+            height: 100%;
+            background: card-touch.pressed ? Theme.bg-pressed : Theme.bg;
+
+            HorizontalLayout {
+                padding-left: root-height * 0.022;
+                padding-right: root-height * 0.022;
+                spacing: root-height * 0.012;
+                alignment: space-between;
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: root-height * 0.004;
+                    horizontal-stretch: 1;
+
+                    Text {
+                        font-size: root-height * 0.028;
+                        font-family: Theme.font-serif;
+                        text: root.title;
+                        color: Theme.ink;
+                        overflow: elide;
+                    }
+
+                    Text {
+                        font-size: root-height * 0.018;
+                        font-family: Theme.font-sans;
+                        text: root.description;
+                        color: Theme.ink-muted;
+                        overflow: elide;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Path {
+                        width: root-height * 0.022;
+                        height: root-height * 0.022;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: Theme.ink;
+                        stroke-width: 2.4px;
+                        commands: "M 9 5 L 16 12 L 9 19";
+                    }
+                }
+            }
+        }
+    }
+}

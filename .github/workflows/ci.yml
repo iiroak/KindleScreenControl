@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check formatting and test the daemon
+        run: |
+          cargo fmt --check
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --locked
+
+      - name: Test HTTP, streaming, CLI and packaging
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ksc-tests"
+          source "$RUNNER_TEMP/ksc-tests/bin/activate"
+          python -m pip install --only-binary=:all: Pillow
+          python -m unittest discover -s tests -v
+
+      - name: Test the web viewer
+        run: node --test tests/viewer.test.js

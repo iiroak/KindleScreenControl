@@ -1,0 +1,21 @@
+KindleScreenControl
+Copyright (c) 2026 KindleScreenControl Contributors
+Original project: https://github.com/iiroak/KindleScreenControl
+
+KindleScreenControl is licensed under the GNU General Public License,
+version 3 only (GPL-3.0-only). See LICENSE for the full license text.
+
+Additional term under section 7(b) of GPLv3
+
+When conveying this software or a work containing it, preserve the three
+attribution lines above in the covered material or in the Appropriate
+Legal Notices displayed by the work containing it.
+
+Bundled third-party assets (ksc-ui)
+
+Liberation Fonts (LiberationSans-Regular.ttf, LiberationSerif-Regular.ttf)
+Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo,
+Tinos and Cousine.
+Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+Licensed under the SIL Open Font License, Version 1.1 (SIL-OFL-1.1).
+See ksc-ui/assets/fonts/OFL-Liberation.txt for the full license text.

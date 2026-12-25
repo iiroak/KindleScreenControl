@@ -1,0 +1,22 @@
+/target/
+/dist/
+**/*.rs.bk
+*.png
+!/docs/images/kindle-screen-control.png
+*.webp
+*.jpg
+*.jpeg
+*.raw
+*.log
+ksc-diag.txt
+__pycache__/
+*.pyc
+.DS_Store
+.serena/
+.impeccable/
+.tgrep/
+.codebase-memory/
+
+# Local workspace notes
+/AGENTS.md
+/AUDIT.md

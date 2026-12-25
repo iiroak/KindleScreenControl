@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Button } from "../button.slint";
+import { Page } from "../page.slint";
+import { Theme } from "../theme.slint";
+
+component SectionTitle inherits Text {
+    in property <length> root-height: 1000px;
+    font-family: Theme.font-serif;
+    font-size: root-height * 0.023;
+    color: Theme.ink;
+    horizontal-alignment: center;
+}
+
+export component OptionsPage inherits Page {
+    in-out property <int> draft-port: 6789;
+    in-out property <bool> draft-lan: true;
+    in-out property <bool> draft-en: false;
+    in-out property <string> draft-rotate-key: "auto";
+    in property <bool> busy: false;
+
+    callback cycle-rotate();
+    callback save-options();
+
+    // Port selector
+    SectionTitle {
+        root-height: root.root-height;
+        text: root.draft-en ? "HTTP Server Port" : "Puerto del servidor HTTP";
+    }
+
+    Rectangle {
+        border-width: 2px;
+        border-color: Theme.border;
+        border-radius: 10px;
+        background: Theme.bg-subtle;
+        height: root.root-height * 0.068;
+
+        Text {
+            text: "\{root.draft-port}";
+            font-family: Theme.font-serif;
+            font-size: root.root-height * 0.036;
+            color: Theme.ink;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // Presets
+    HorizontalLayout {
+        spacing: root.root-height * 0.01;
+
+        for preset in [6789, 8080, 8888, 9000]: Button {
+            root-height: root.root-height * 0.7;
+            font-scale: 0.026;
+            primary: root.draft-port == preset;
+            text: "\{preset}";
+            clicked => { root.draft-port = preset; }
+        }
+    }
+
+    // Fine tune
+    HorizontalLayout {
+        spacing: root.root-height * 0.01;
+
+        Button {
+            root-height: root.root-height * 0.66;
+            font-scale: 0.026;
+            text: "-10";
+            clicked => { root.draft-port = Math.max(1, root.draft-port - 10); }
+        }
+        Button {
+            root-height: root.root-height * 0.66;
+            font-scale: 0.026;
+            text: "-1";
+            clicked => { root.draft-port = Math.max(1, root.draft-port - 1); }
+        }
+        Button {
+            root-height: root.root-height * 0.66;
+            font-scale: 0.026;
+            text: "+1";
+            clicked => { root.draft-port = Math.min(65535, root.draft-port + 1); }
+        }
+        Button {
+            root-height: root.root-height * 0.66;
+            font-scale: 0.026;
+            text: "+10";
+            clicked => { root.draft-port = Math.min(65535, root.draft-port + 10); }
+        }
+    }
+
+    // Network scope
+    SectionTitle {
+        root-height: root.root-height;
+        text: root.draft-en ? "Network Scope" : "Alcance de red";
+    }
+
+    HorizontalLayout {
+        spacing: root.root-height * 0.012;
+
+        Button {
+            root-height: root.root-height * 0.78;
+            font-scale: 0.021;
+            primary: root.draft-lan;
+            text: root.draft-en ? "Local network (Wi-Fi)" : "Red local (Wi-Fi)";
+            clicked => { root.draft-lan = true; }
+        }
+        Button {
+            root-height: root.root-height * 0.78;
+            font-scale: 0.021;
+            primary: !root.draft-lan;
+            text: root.draft-en ? "Local only (127.0.0.1)" : "Solo local (127.0.0.1)";
+            clicked => { root.draft-lan = false; }
+        }
+    }
+
+    // Rotation (label reacts immediately to draft language changes)
+    Button {
+        root-height: root.root-height * 0.8;
+        font-scale: 0.023;
+        text: (root.draft-en ? "Rotation: " : "Rotación: ")
+            + (root.draft-rotate-key == "auto"
+                ? (root.draft-en ? "Automatic" : "Automática")
+                : (root.draft-rotate-key + "°"));
+        clicked => { root.cycle-rotate(); }
+    }
+
+    // Language
+    SectionTitle {
+        root-height: root.root-height;
+        text: root.draft-en ? "Language" : "Idioma";
+    }
+
+    HorizontalLayout {
+        spacing: root.root-height * 0.012;
+
+        Button {
+            root-height: root.root-height * 0.76;
+            font-scale: 0.024;
+            primary: !root.draft-en;
+            text: "Español";
+            clicked => { root.draft-en = false; }
+        }
+        Button {
+            root-height: root.root-height * 0.76;
+            font-scale: 0.024;
+            primary: root.draft-en;
+            text: "English";
+            clicked => { root.draft-en = true; }
+        }
+    }
+
+    // Save & Apply
+    Button {
+        root-height: root.root-height * 0.94;
+        primary: true;
+        disabled: root.busy;
+        text: root.busy
+            ? (root.draft-en ? "Saving..." : "Guardando...")
+            : (root.draft-en ? "Save & apply" : "Guardar y aplicar");
+        clicked => { root.save-options(); }
+    }
+}

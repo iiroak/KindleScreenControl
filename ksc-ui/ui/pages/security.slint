@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Button } from "../button.slint";
+import { Page } from "../page.slint";
+import { Theme } from "../theme.slint";
+
+export component SecurityPage inherits Page {
+    in property <bool> is-en: false;
+    in property <bool> auth-enabled: false;
+    in property <string> token-value: "";
+    in property <bool> busy: false;
+
+    callback toggle-auth();
+    callback regenerate-token();
+
+    Text {
+        text: root.auth-enabled
+            ? (root.is-en
+                ? "Access code protection is ENABLED."
+                : "La protección con código de acceso está ACTIVADA.")
+            : (root.is-en
+                ? "Access code protection is DISABLED (open on network)."
+                : "La protección está DESACTIVADA (acceso abierto en la red).");
+        font-family: Theme.font-sans;
+        font-size: root.root-height * 0.022;
+        color: Theme.ink;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+
+    if root.auth-enabled: Rectangle {
+        border-width: 2px;
+        border-color: Theme.border;
+        border-radius: 12px;
+        background: Theme.bg-subtle;
+        height: root.root-height * 0.14;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: root.root-height * 0.008;
+            padding: root.root-height * 0.012;
+
+            Text {
+                text: root.is-en ? "ACCESS CODE" : "CÓDIGO DE ACCESO";
+                font-family: Theme.font-sans;
+                font-size: root.root-height * 0.017;
+                color: Theme.ink-muted;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: root.token-value == ""
+                    ? (root.is-en ? "(not generated)" : "(sin generar)")
+                    : root.token-value;
+                font-family: Theme.font-serif;
+                font-size: root.root-height * 0.052;
+                font-weight: 700;
+                color: Theme.ink;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    Button {
+        root-height: root.root-height;
+        primary: !root.auth-enabled;
+        disabled: root.busy;
+        text: root.auth-enabled
+            ? (root.is-en ? "Disable access code" : "Deshabilitar código")
+            : (root.is-en ? "Enable access code" : "Habilitar código");
+        clicked => { root.toggle-auth(); }
+    }
+
+    Button {
+        root-height: root.root-height;
+        disabled: root.busy || !root.auth-enabled;
+        text: root.is-en ? "Generate new code" : "Generar nuevo código";
+        clicked => { root.regenerate-token(); }
+    }
+
+    Text {
+        text: root.is-en
+            ? "Type this code in your browser when prompted (uppercase and dash are added automatically). Changing it restarts kscd if running."
+            : "Escribe este código en el navegador (mayúsculas y guion se añaden solos). Al cambiarlo se reinicia kscd si está activo.";
+        font-family: Theme.font-sans;
+        font-size: root.root-height * 0.018;
+        color: Theme.ink-muted;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+}

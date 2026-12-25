@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Theme } from "theme.slint";
+
+export component Page inherits Rectangle {
+    in property <length> root-height: 1000px;
+
+    border-width: 2px;
+    border-color: Theme.border;
+    border-radius: root-height * 0.014;
+    background: Theme.bg;
+
+    height: content-layout.preferred-height;
+
+    content-layout := VerticalLayout {
+        alignment: center;
+        padding: root-height * 0.026;
+        spacing: root-height * 0.018;
+
+        @children
+    }
+}
