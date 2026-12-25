@@ -24,7 +24,7 @@ class ReleaseVersion(unittest.TestCase):
         versions = ["2026.12.27", "2026.12.25-1", "2026.12.25-2", "2026.12.25-10",
                     "2026.12.26-1", "2026.12.27-1", "2026.12.28", "2027.1.1"]
         encoded = list(map(encode, versions))
-        self.assertEqual(encoded, sorted(set(encoded)))
+        self.assertTrue(all(a < b for a, b in zip(encoded, encoded[1:])))
         self.assertEqual(encode("2026.12.25-2"), [2026, 1225, 2])
         for invalid in ["2027.2.29", "2027.1.1-0", "2027.1.1-01", "2027.1.1-rc", "2027.1.1-2147483648"]:
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
