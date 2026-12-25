@@ -29,6 +29,7 @@ stage_payload() {
     cp "${ROOT_DIR}/ksc-ui/assets/fonts/OFL-Liberation.txt" "${dest}/kindle-screen-control/"
     cp "${DIST_DIR}/kscd" "${DIST_DIR}/ksc-ui" "${dest}/kindle-screen-control/bin/"
     cp "${ROOT_DIR}/scripts/kindle/start.sh" \
+       "${ROOT_DIR}/kual/bin/firewall.sh" \
        "${ROOT_DIR}/scripts/kindle/stop.sh" \
        "${ROOT_DIR}/scripts/kindle/status.sh" \
        "${ROOT_DIR}/scripts/kindle/diag.sh" \

@@ -123,6 +123,7 @@ const english = {
   "Filtrar líneas": "Filter lines",
   "Salida del registro": "Log output",
   "Código de acceso": "Access code",
+  "Usar un token personalizado sin cambiar su formato": "Use a custom token exactly as entered",
   "Ocultar código": "Hide code",
   "Mostrar u ocultar código": "Show or hide code",
   "Mostrar código": "Show code",
@@ -263,7 +264,6 @@ function diagnose() {
   }
 }
 
-let lastTokenValue = '';
 
 function notice(message) {
   clearTimeout(noticeTimer);
@@ -300,7 +300,6 @@ async function request(path, {body, png, etag, signal = AbortSignal.timeout(REQU
     if (!$('auth').open) $('auth').showModal();
     if (token) {
       $('token').value = token;
-      lastTokenValue = token;
       $('token').select();
     }
     throw new Error(t('Se necesita un token.'));
@@ -856,36 +855,15 @@ $('logPanel').ontoggle = () => {
   if (!$('warning').hidden) $('path').value = '/var/log/Xorg.0.log.old';
   logs();
 };
-// Auto-format short access codes as XXXX-XXXX while typing, without mangling
-// longer custom KSCD_TOKEN values passed via environment or CLI.
+// Format complete Kindle codes only on submit. A custom token can have the
+// same shape as a code, so the dialog also offers literal entry.
 function formatAccessCode(value) {
   const trimmed = value.trim();
-  if (/^[A-Za-z0-9-]*$/.test(trimmed)) {
-    const clean = trimmed.replace(/-/g, '').toUpperCase();
-    if (clean.length <= 8) {
-      return clean.length > 4 ? clean.slice(0, 4) + '-' + clean.slice(4) : clean;
-    }
-  }
-  return value;
+  const code = /^([A-HJ-NP-Z2-9]{4})-?([A-HJ-NP-Z2-9]{4})$/i.exec(trimmed);
+  return code ? (code[1] + '-' + code[2]).toUpperCase() : trimmed;
 }
 
 $('auth').oncancel = e => { if (!token) e.preventDefault(); };
-$('token').oninput = e => {
-  const input = e.target;
-  const raw = input.value;
-  // Let user delete the auto-inserted dash naturally.
-  if (raw.length < lastTokenValue.length && lastTokenValue.endsWith('-') && raw.length === 4) {
-    lastTokenValue = raw;
-    return;
-  }
-  const formatted = formatAccessCode(raw);
-  if (formatted !== raw) {
-    const atEnd = input.selectionStart === raw.length;
-    input.value = formatted;
-    if (atEnd) input.setSelectionRange(formatted.length, formatted.length);
-  }
-  lastTokenValue = input.value;
-};
 
 $('toggleToken').onclick = () => {
   const input = $('token');
@@ -899,7 +877,8 @@ $('toggleToken').onclick = () => {
 
 $('authForm').onsubmit = e => {
   e.preventDefault();
-  token = formatAccessCode($('token').value).trim();
+  const value = $('token').value;
+  token = $('literalToken').checked ? value : formatAccessCode(value);
   storageSet(TOKEN_STORAGE_KEY, token);
   $('authError').textContent = '';
   $('auth').close();

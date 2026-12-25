@@ -1,6 +1,6 @@
 [package]
 name = "ksc-ui"
-version = "2026.12.25"
+version = "2026.12.26"
 edition = "2024"
 description = "Standalone Jobman-style E-Ink control application for KindleScreenControl"
 license = "GPL-3.0-only"
@@ -14,6 +14,13 @@ path = "src/main.rs"
 desktop = ["slint/backend-default"]
 
 [dependencies]
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+tempfile = "3"
+serde_json = "1"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ring = "0.17"
 slint = { version = "=1.17.1", default-features = false, features = ["compat-1-2", "std", "renderer-software", "software-renderer-path"] }
 fontique = { version = "=0.10.0", default-features = false, features = ["std", "fontconfig-dlopen"] }
 

@@ -16,6 +16,7 @@ import math
 import os
 from pathlib import Path
 import re
+import tempfile
 import time
 from typing import Any
 import urllib.error
@@ -44,7 +45,10 @@ PRESETS: dict[str, dict[str, Any]] = {
 
 
 def get_shot_dir() -> Path:
-    return Path(os.environ.get("KSC_SHOT_DIR", "/tmp/ksc-shots"))
+    raw = os.environ.get("KSC_SHOT_DIR", "/tmp/ksc-shots")
+    if not raw.strip():
+        raise ValueError("KSC_SHOT_DIR cannot be empty")
+    return Path(raw)
 
 
 def get_state_dir() -> Path:
@@ -57,11 +61,7 @@ def get_config_path() -> Path:
 
 
 def redact_token(token: str) -> str:
-    if not token:
-        return ""
-    if len(token) <= 6:
-        return "***"
-    return f"{token[:3]}...{token[-3:]}"
+    return "***" if token else ""
 
 
 def load_config(
@@ -148,13 +148,17 @@ def save_config(
             raise ValueError(f"unsupported preset: {preset} (expected {', '.join(PRESETS)})")
         data["preset"] = str(preset)
 
-    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    # KSC_CONFIG may point into a shared directory. Preserve existing permissions.
+    cfg_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cfg_path.parent, delete=False)
     try:
-        os.chmod(cfg_path.parent, 0o700)
-    except OSError:
-        pass
-    cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    os.chmod(cfg_path, 0o600)
+        with tmp:
+            json.dump(data, tmp, indent=2)
+            tmp.write("\n")
+        os.replace(tmp.name, cfg_path)
+    except BaseException:
+        Path(tmp.name).unlink(missing_ok=True)
+        raise
 
     saved_token = str(data.get("token") or "")
     return {
@@ -416,7 +420,7 @@ def process_image_bytes(
 
 def auto_shot_path(frame_hash: str, fmt: str = "png") -> Path:
     shot_dir = get_shot_dir()
-    shot_dir.mkdir(parents=True, exist_ok=True)
+    shot_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     ts = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]
     short_hash = re.sub(r"[^a-zA-Z0-9]", "", frame_hash)[:8] or "frame"
     ext = "jpg" if fmt == "jpeg" else fmt
@@ -992,19 +996,21 @@ def execute_step(
 
     if kind == "pinch":
         payload = {
-            "nx": float(step.get("nx", 0.5)),
-            "ny": float(step.get("ny", 0.5)),
             "start_dist": int(step.get("start_dist", 120)),
             "end_dist": int(step.get("end_dist", 420)),
             "duration_ms": int(step.get("duration_ms", 300)),
+            "steps": int(step.get("steps", 15)),
         }
-        code, resp = client.post_action("/api/pinch", payload, timeout=30)
-        resp.setdefault("ok", code == 200)
-        resp["action"] = "pinch"
-        resp["status"] = code
-        return resp
-
-    if kind == "key":
+        if "x" in step or "y" in step:
+            if "x" not in step or "y" not in step or "nx" in step or "ny" in step:
+                raise ValueError("pinch expects one x/y or nx/ny coordinate pair")
+            prefix = "n" if step.get("norm") else ""
+            payload[f"{prefix}x"] = float(step["x"])
+            payload[f"{prefix}y"] = float(step["y"])
+        else:
+            payload["nx"] = float(step.get("nx", 0.5))
+            payload["ny"] = float(step.get("ny", 0.5))
+    elif kind == "key":
         payload = {}
         key_val = step.get("key")
         code_val = step.get("code")
@@ -1020,22 +1026,36 @@ def execute_step(
         if step.get("hold_ms") is not None:
             payload["hold_ms"] = int(step["hold_ms"])
 
+    if kind in ("pinch", "key"):
+        # These endpoints only inject input, so measure changes around the POST.
         before_hash = ""
         if wait_ms > 0:
-            _, w0 = client.wait_settle(timeout_ms=30, settle_ms=0)
+            baseline_code, w0 = client.wait_settle(timeout_ms=30, settle_ms=0)
             before_hash = str(w0.get("hash", ""))
+            if baseline_code != 200 or not before_hash:
+                return {
+                    "action": kind, "ok": False, "status": baseline_code,
+                    "error": w0.get("error", "no frame hash before input"),
+                }
 
-        code, resp = client.post_action("/api/key", payload, timeout=30)
-        if code == 200 and wait_ms > 0 and before_hash:
-            _, wresp = client.wait_settle(
-                since=before_hash, timeout_ms=wait_ms, settle_ms=settle_ms
-            )
-            resp["changed"] = bool(wresp.get("changed"))
-            resp["settled"] = bool(wresp.get("settled"))
-            resp["hash"] = str(wresp.get("hash", ""))
-            resp["elapsed_ms"] = wresp.get("elapsed_ms")
+        code, resp = client.post_action(f"/api/{kind}", payload, timeout=30)
+        if code == 200 and before_hash:
+            try:
+                wait_code, wresp = client.wait_settle(
+                    since=before_hash, timeout_ms=wait_ms, settle_ms=settle_ms
+                )
+            except OSError as exc:
+                resp["wait_error"] = str(exc)
+            else:
+                if wait_code != 200:
+                    resp["wait_error"] = wresp.get("error", f"HTTP {wait_code}")
+                else:
+                    resp["changed"] = bool(wresp.get("changed"))
+                    resp["settled"] = bool(wresp.get("settled"))
+                    resp["hash"] = str(wresp.get("hash", ""))
+                    resp["elapsed_ms"] = wresp.get("elapsed_ms")
         resp.setdefault("ok", code == 200)
-        resp["action"] = "key"
+        resp["action"] = kind
         resp["status"] = code
         return resp
 
@@ -1067,8 +1087,10 @@ def cleanup_shots(*, max_age_min: float = 60.0, remove_all: bool = False) -> dic
     cutoff = now - max(0.0, max_age_min) * 60.0
     removed = 0
     remaining = 0
+    # Only names generated by auto_shot_path are eligible, even with --all.
+    shot_name = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9]{3}-[A-Za-z0-9]{1,8}\.(?:png|jpg|webp)")
     for p in shot_dir.iterdir():
-        if not p.is_file():
+        if not shot_name.fullmatch(p.name) or p.is_symlink() or not p.is_file():
             continue
         if remove_all or p.stat().st_mtime <= cutoff:
             p.unlink(missing_ok=True)

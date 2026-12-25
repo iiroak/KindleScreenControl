@@ -32,7 +32,7 @@ Configuration priority: CLI flags (`--url`, `--token`) > env (`KSC_URL`, `KSC_TO
    Works for `tap`, `hold`, `swipe`, `key`, and `wait`. Default `--wait 3000 --settle 500` waits for the first pixel change and then for the E-Ink screen to stay stable for 500 ms before capturing.
    Read the returned `shot.path` and inspect `logs.lines` (only lines appended *after* the action started).
 
-3. **Clean up temp screenshots when done**:
+3. **Clean up temporary screenshots when done**. Use a dedicated `KSC_SHOT_DIR` for concurrent sessions. This removes all automatically named captures in that directory.
    ```bash
    ksc cleanup --all
    ```
@@ -60,12 +60,13 @@ Batch known navigation steps into a single call instead of multiple turns:
 ```bash
 ksc run --steps '[
   {"action": "tap", "nx": 0.5, "ny": 0.5},
-  {"action": "swipe", "direction": "left"},
-  {"action": "wait", "wait_change_ms": 2000, "settle_ms": 500}
+  {"action": "swipe", "direction": "left", "wait_change_ms": 2000, "settle_ms": 500}
 ]' --log /mnt/us/sakurareader/sakura.log --stop-on-no-change
 ```
 
 Supported step actions: `tap`, `hold`, `swipe`, `pinch`, `key`, `repaint`, `wait`, `sleep`, `snap`. Add `--shot-each` to inspect every step, or keep the default final screenshot only.
+
+Each gesture already waits for a change and a stable frame by default. A separate `wait` without `since` expects another change. With `--stop-on-no-change`, the sequence stops if the screen stays unchanged or a read fails after input. Check `wait_error` before deciding what to do next. Never replay a gesture automatically.
 
 ## 5. Log cursors across SSH deploys or scripts
 

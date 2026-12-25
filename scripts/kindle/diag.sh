@@ -47,6 +47,20 @@ OUT="${KSC_DIAG_OUT:-/mnt/us/ksc-diag.txt}"
     fi
     echo "xorg_log_present: $(test -r /var/log/Xorg.0.log && echo yes || echo no)"
     echo "xorg_old_present: $(test -r /var/log/Xorg.0.log.old && echo yes || echo no)"
-} | sed 's/[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*/[REDACTED_IP]/g' > "$OUT"
+} | awk '
+    # Match the full dotted number so five-part firmware versions survive.
+    {
+        line = $0
+        while (match(line, /[0-9]+([.][0-9]+)+/)) {
+            prefix = substr(line, 1, RSTART - 1)
+            number = substr(line, RSTART, RLENGTH)
+            line = substr(line, RSTART + RLENGTH)
+            if (split(number, parts, /[.]/) == 4 && prefix !~ /Kindle[[:space:]]+$/)
+                number = "[REDACTED_IP]"
+            printf "%s%s", prefix, number
+        }
+        print line
+    }
+' > "$OUT"
 
 echo "Diagnostic report written to $OUT"

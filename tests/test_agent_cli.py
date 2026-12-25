@@ -65,6 +65,55 @@ def _build_gradient_frame(width: int, height: int, seed: int = 7) -> bytearray:
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux fbdev")
+class AgentFileTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="ksc-files-")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.env = dict(
+            os.environ, KSC_CONFIG="config.json", KSC_SHOT_DIR=str(self.root),
+            KSC_TOKEN="", KSC_URL="http://127.0.0.1:6789",
+        )
+
+    def cli(self, *args, check=True, **kwargs):
+        return subprocess.run(
+            [sys.executable, str(CLI), *args], cwd=self.root, env=self.env,
+            capture_output=True, text=True, timeout=10, check=check, **kwargs,
+        )
+
+    def test_cleanup_only_auto_named_shots(self):
+        names = ["notes.txt", "screen.png", "20261225-103025-099-abcdef12.txt"]
+        for name in names:
+            (self.root / name).touch()
+        link = self.root / "20261225-103025-099-abcdef12.png"
+        link.symlink_to("screen.png")
+        for fmt in ("png", "jpg", "webp"):
+            (self.root / f"20261225-103025-100-abcdef12.{fmt}").touch()
+        os.utime(self.root / "20261225-103025-100-abcdef12.png", (1, 1))
+        self.assertEqual(json.loads(self.cli("cleanup").stdout)["removed"], 1)
+        self.assertEqual(json.loads(self.cli("cleanup", "--all").stdout)["removed"], 2)
+        self.assertEqual({p.name for p in self.root.iterdir()}, {*names, link.name})
+
+    def test_empty_shot_dir_cannot_clean_working_directory(self):
+        self.env["KSC_SHOT_DIR"] = ""
+        path = self.root / "20261225-103025-100-abcdef12.png"
+        path.touch()
+        res = self.cli("cleanup", "--all", check=False)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("KSC_SHOT_DIR", res.stderr)
+        self.assertTrue(path.exists())
+
+    def test_config_preserves_existing_parent_and_hides_whole_code(self):
+        self.root.chmod(0o750)
+        saved = self.cli("config", "set", "--token-stdin", input="ABCD-WXYZ\n")
+        self.assertEqual(self.root.stat().st_mode & 0o777, 0o750)
+        self.assertEqual((self.root / "config.json").stat().st_mode & 0o777, 0o600)
+        for result in (saved, self.cli("config", "show")):
+            data = json.loads(result.stdout)
+            self.assertTrue(data["token_set"])
+            self.assertEqual(data["token"], "***")
+
+
 class AgentRealDaemonTests(unittest.TestCase):
     WIDTH = 1200
     HEIGHT = 900
@@ -181,8 +230,8 @@ class AgentRealDaemonTests(unittest.TestCase):
 
         cfg = json.loads(self.cli("config", "show").stdout)
         self.assertTrue(cfg["token_set"])
-        self.assertNotEqual(cfg["token"], self.token)
-        self.assertIn("...", cfg["token"])
+        self.assertEqual(cfg["token"], "***")
+        self.assertEqual(doc["checks"]["config"]["token"], "***")
 
     @unittest.skipUnless(HAS_PIL, "Pillow required for preset/grid/webp tests")
     def test_snap_presets_grid_ncrop_webp_and_cleanup(self):
@@ -306,6 +355,7 @@ class AgentRealDaemonTests(unittest.TestCase):
         self.assertEqual(saved["preset"], "fast")
         self.assertEqual(saved["mode"], "0o600")
         self.assertEqual(os.stat(cfg_path).st_mode & 0o777, 0o600)
+        self.assertEqual(cfg_path.parent.stat().st_mode & 0o777, 0o700)
 
         # doctor succeeds using saved config with no warnings about permissions
         doc_ok = subprocess.run(
@@ -524,8 +574,11 @@ class AgentMockAndLegacyFallbackTests(unittest.TestCase):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 state["requests"].append((self.path, body))
                 state["hash_seq"] += 1
-                state["current_hash"] = f"h{state['hash_seq']}"
+                if not state.get("freeze"):
+                    state["current_hash"] = f"h{state['hash_seq']}"
                 state["log_lines"].append(f"event-{self.path}-{state['hash_seq']}")
+                if self.path == "/api/pinch":
+                    return self._send_json({"ok": True})
                 resp = {
                     "ok": True,
                     "changed": True,
@@ -629,6 +682,41 @@ class AgentMockAndLegacyFallbackTests(unittest.TestCase):
             self.assertFalse(stopped_json["ok"])
             self.assertEqual(len(stopped_json["steps"]), 1)
             self.assertFalse(stopped_json["steps"][0]["changed"])
+
+    def test_pinch_waits_for_change_and_settle_on_current_and_legacy_daemons(self):
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy), tempfile.TemporaryDirectory() as tmp:
+                srv, state = self._start_mock_server(legacy=legacy)
+                url = f"http://127.0.0.1:{srv.server_port}"
+                steps = json.dumps([{"action": "pinch", "x": 40, "y": 50, "steps": 25}])
+                run = self._run_cli(url, tmp, "run", "--steps", steps, "--no-shot")
+                result = json.loads(run.stdout)["steps"][0]
+                self.assertTrue(result["changed"])
+                self.assertTrue(result["settled"])
+                self.assertEqual(result["hash"], state["current_hash"])
+                self.assertEqual(state["wait_calls"], 3 if legacy else 2)
+                endpoint, payload = state["requests"][0]
+                self.assertEqual(endpoint, "/api/pinch")
+                self.assertNotIn("nx", payload)
+                self.assertEqual((payload["x"], payload["y"], payload["steps"]), (40, 50, 25))
+
+    def test_unchanged_pinch_stops_sequence_and_zero_wait_skips_polling(self):
+        srv, state = self._start_mock_server(legacy=False)
+        state["freeze"] = True
+        url = f"http://127.0.0.1:{srv.server_port}"
+        with tempfile.TemporaryDirectory() as tmp:
+            steps = json.dumps([{"action": "pinch"}, {"action": "key", "key": "home"}])
+            run = self._run_cli(url, tmp, "run", "--steps", steps,
+                                "--no-shot", "--stop-on-no-change", check=False)
+            self.assertEqual(run.returncode, 1)
+            self.assertFalse(json.loads(run.stdout)["steps"][0]["changed"])
+            self.assertEqual(len(state["requests"]), 1)
+            self.assertEqual(state["wait_calls"], 2)
+            steps = json.dumps([{"action": "pinch", "nx": 0.3, "ny": 0.7}])
+            self._run_cli(url, tmp, "run", "--steps", steps, "--wait", "0", "--no-shot")
+            self.assertEqual(state["wait_calls"], 2)
+            payload = state["requests"][-1][1]
+            self.assertEqual((payload["nx"], payload["ny"]), (0.3, 0.7))
 
     def test_legacy_kscd_fallback_settle_and_log_delta(self):
         srv, state = self._start_mock_server(legacy=True)

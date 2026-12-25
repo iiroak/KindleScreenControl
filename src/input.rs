@@ -764,17 +764,45 @@ pub fn inject_tap(touch: &TouchDeviceInfo, x: i32, y: i32, duration_ms: u64) -> 
     pressed.and(write_events(&mut file, &up))
 }
 
+// Keep the requested duration in the API. The device needs a minimum delay
+// per move and a final pause before lifting the fingers.
+pub struct MotionTiming {
+    steps: u32,
+    step_ms: u64,
+}
+
+impl MotionTiming {
+    const RELEASE_MS: u64 = 16;
+
+    fn new(duration_ms: u64, steps: u32, min_step_ms: u64) -> Self {
+        let steps = steps.clamp(2, 120);
+        let step_ms = (duration_ms.clamp(10, 10_000) / u64::from(steps)).max(min_step_ms);
+        Self { steps, step_ms }
+    }
+
+    pub fn swipe(duration_ms: u64, steps: u32) -> Self {
+        Self::new(duration_ms, steps, 4)
+    }
+
+    pub fn pinch(duration_ms: u64, steps: u32) -> Self {
+        Self::new(duration_ms, steps, 5)
+    }
+
+    pub fn min_duration_ms(&self) -> u64 {
+        self.step_ms * u64::from(self.steps) + Self::RELEASE_MS
+    }
+}
+
 pub fn inject_swipe(
     touch: &TouchDeviceInfo,
     x1: i32,
     y1: i32,
     x2: i32,
     y2: i32,
-    duration_ms: u64,
-    steps: u32,
+    timing: MotionTiming,
 ) -> io::Result<()> {
-    let steps = steps.clamp(2, 120);
-    let step_delay = Duration::from_millis((duration_ms.min(10_000) / steps as u64).max(4));
+    let steps = timing.steps;
+    let step_delay = Duration::from_millis(timing.step_ms);
     let id = tracking_id(touch, 0);
 
     let mut file = OpenOptions::new().write(true).open(&touch.device)?;
@@ -789,7 +817,7 @@ pub fn inject_swipe(
             let cy = (y1 as f64 + (y2 as f64 - y1 as f64) * t).round() as i32;
             write_events(&mut file, &build_move_events(touch, 0, id, cx, cy))?;
         }
-        thread::sleep(Duration::from_millis(16));
+        thread::sleep(Duration::from_millis(MotionTiming::RELEASE_MS));
         Ok(())
     })();
     // Best effort release even if a move failed after the first contact.
@@ -853,8 +881,7 @@ pub fn inject_pinch(
     cy: i32,
     start_dist: i32,
     end_dist: i32,
-    duration_ms: u64,
-    steps: u32,
+    timing: MotionTiming,
 ) -> io::Result<()> {
     if !matches!(touch.protocol, TouchProtocol::MtB) || touch.max_slots < 1 {
         return Err(io::Error::new(
@@ -862,14 +889,14 @@ pub fn inject_pinch(
             "Pinch requires MT Protocol B with at least 2 slots",
         ));
     }
-    let steps = steps.clamp(2, 120);
+    let steps = timing.steps;
     if start_dist < 0 || end_dist < 0 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "Negative pinch distance",
         ));
     }
-    let step_delay = Duration::from_millis((duration_ms.min(10_000) / steps as u64).max(5));
+    let step_delay = Duration::from_millis(timing.step_ms);
     let id0 = tracking_id(touch, 0);
     let id1 = tracking_id(touch, 1);
 
@@ -909,7 +936,7 @@ pub fn inject_pinch(
             write_events(&mut file, &frame)?;
         }
 
-        thread::sleep(Duration::from_millis(16));
+        thread::sleep(Duration::from_millis(MotionTiming::RELEASE_MS));
         Ok(())
     })();
     let up = build_pinch_up_events(touch);
@@ -992,6 +1019,14 @@ pub fn inject_key(device: &str, code: u16, hold_ms: u64) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn motion_minimum_includes_move_delays_and_release_pause() {
+        assert_eq!(MotionTiming::swipe(100, 120).min_duration_ms(), 496);
+        assert_eq!(MotionTiming::pinch(100, 120).min_duration_ms(), 616);
+        assert_eq!(MotionTiming::swipe(250, 15).min_duration_ms(), 256);
+        assert_eq!(MotionTiming::pinch(300, 15).min_duration_ms(), 316);
+    }
 
     #[test]
     fn prime_position_sends_a_different_value_before_each_coordinate() {
@@ -1294,7 +1329,7 @@ B: KEY=4";
         });
         assert_eq!(touch.max_slots, 0);
         assert_eq!(
-            inject_pinch(&touch, 20, 20, 5, 10, 20, 2)
+            inject_pinch(&touch, 20, 20, 5, 10, MotionTiming::pinch(20, 2))
                 .unwrap_err()
                 .kind(),
             io::ErrorKind::Unsupported

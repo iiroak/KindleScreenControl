@@ -271,11 +271,12 @@
   <p class="authHint">Introduce el código mostrado en <strong>Seguridad</strong> en tu Kindle.</p>
   <form id="authForm">
     <div class="tokenField">
-      <input type="text" required id="token" placeholder="XXXX-XXXX" aria-label="Código de acceso" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+      <input type="text" required id="token" placeholder="XXXX-XXXX" aria-label="Código de acceso" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       <button type="button" class="plain" id="toggleToken" aria-label="Ocultar código" aria-pressed="false" title="Mostrar u ocultar código">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use id="eyeIcon" href="#eye"/></svg>
       </button>
     </div>
+    <label><input type="checkbox" id="literalToken">Usar un token personalizado sin cambiar su formato</label>
     <button class="primary" type="submit">Conectar</button>
   </form>
   <p id="authError" role="alert"></p>

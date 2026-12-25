@@ -13,7 +13,7 @@ export component AppWindow inherits Window {
     background: Theme.bg;
     title: "Kindle Screen Control";
 
-    in property <string> app-version: "2026.12.25";
+    in property <string> app-version: "2026.12.26";
     in property <bool> is-en: false;
     in property <bool> running: false;
     in property <string> pid-text: "—";
@@ -30,6 +30,12 @@ export component AppWindow inherits Window {
     in property <string> memory: "N/D";
     in property <string> log-tail: "Sin registros todavía.";
     in property <bool> busy: false;
+    in property <bool> checking: false;
+    in-out property <bool> update-offer: false;
+    in property <bool> installing: false;
+    in property <bool> updated: false;
+    callback check-update();
+    callback install-update();
 
     in-out property <int> draft-port: 6789;
     in-out property <bool> draft-lan: true;
@@ -327,6 +333,8 @@ export component AppWindow inherits Window {
                 root-height: root.height;
                 is-en: root.is-en;
                 app-version: root.app-version;
+                checking: root.checking || root.busy;
+                check-update => { root.check-update(); }
             }
         }
     }
@@ -384,11 +392,21 @@ export component AppWindow inherits Window {
                             overflow: elide;
                         }
 
-                        Button {
+                        if root.update-offer: Button {
                             root-height: root.height * 0.9;
                             primary: true;
-                            text: root.is-en ? "OK" : "Aceptar";
+                            text: root.is-en ? "Install update" : "Instalar actualización";
+                            clicked => { root.install-update(); }
+                        }
+                        if !root.installing: Button {
+                            root-height: root.height * 0.9;
+                            primary: !root.update-offer;
+                            text: root.update-offer ? (root.is-en ? "Later" : "Más tarde")
+                                : root.updated ? (root.is-en ? "Close app" : "Cerrar aplicación")
+                                : (root.is-en ? "OK" : "Aceptar");
                             clicked => {
+                                if root.updated { root.quit(); }
+                                root.update-offer = false;
                                 root.show-dialog = false;
                             }
                         }

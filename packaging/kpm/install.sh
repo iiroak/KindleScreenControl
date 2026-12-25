@@ -13,9 +13,9 @@ DOC_SCRIPT="/mnt/us/documents/KindleScreenControl.sh"
 
 # Stop any running managed kscd before replacing binaries.
 if [ -x "${BASE_DIR}/bin/stop.sh" ]; then
-    "${BASE_DIR}/bin/stop.sh" || true
+    "${BASE_DIR}/bin/stop.sh"
 elif [ -x /mnt/us/extensions/kindle-screen-control/bin/stop.sh ]; then
-    /mnt/us/extensions/kindle-screen-control/bin/stop.sh || true
+    /mnt/us/extensions/kindle-screen-control/bin/stop.sh
 fi
 
 # The package contains no config.toml. Leave user settings in place.

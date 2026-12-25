@@ -75,6 +75,11 @@ if mkfifo "$LIPC_FIFO" 2>/dev/null; then
     while IFS= read -r line; do
         case "$line" in
             goingToScreenSaver*|usbConfigured*)
+                # Let a verified install finish replacing files before closing
+                # its UI. The updater owns this marker for the commit only.
+                while [ -f "/var/tmp/ksc-install.$UI_PID" ] && kill -0 "$UI_PID" 2>/dev/null; do
+                    sleep 1
+                done
                 kill "$UI_PID" 2>/dev/null || true
                 break
                 ;;
