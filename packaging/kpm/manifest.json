@@ -4,7 +4,7 @@
   "name": "Kindle Screen Control",
   "author": "KindleScreenControl Contributors",
   "description": "Control de pantalla, entrada evdev y servidor web para Kindle con interfaz gráfica integrada",
-  "version": [2026, 12, 27],
+  "version": [2026, 1225, 1],
   "dependencies": [],
   "supported_platforms": [
     "kindlehf"

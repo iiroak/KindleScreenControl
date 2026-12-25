@@ -6,13 +6,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${ROOT_DIR}/dist"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "${ROOT_DIR}/Cargo.toml" | head -n 1)"
-UI_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "${ROOT_DIR}/ksc-ui/Cargo.toml" | head -n 1)"
-KUAL_VERSION="$(sed -n 's/.*<version>\(.*\)<\/version>.*/\1/p' "${ROOT_DIR}/kual/config.xml" | head -n 1)"
-KPM_VERSION="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(".".join(str(x) for x in d["version"]))' "${ROOT_DIR}/packaging/kpm/manifest.json")"
-if [ "$VERSION" != "$UI_VERSION" ] || [ "$VERSION" != "$KUAL_VERSION" ] || [ "$VERSION" != "$KPM_VERSION" ]; then
-    echo "Versión inconsistente: Cargo.toml=$VERSION ksc-ui=$UI_VERSION kual=$KUAL_VERSION kpm=$KPM_VERSION" >&2
-    exit 1
-fi
+KPM_VERSION="$(python3 "${ROOT_DIR}/scripts/release-version.py" --package)"
 
 if [ ! -f "${DIST_DIR}/kscd" ] || [ ! -f "${DIST_DIR}/ksc-ui" ]; then
     echo "Faltan dist/kscd o dist/ksc-ui — ejecuta ./scripts/build-arm.sh primero." >&2
@@ -79,6 +73,8 @@ echo 'exec /var/local/kmc/bin/kpm launch kindle-screen-control' >> "$launcher"
 
 if [[ -n "${KPM_HELPER:-}" ]]; then
     python3 "$KPM_HELPER" package pack "$KPM_STAGE" "$STAGE"
+    # The helper names its output after the internal three-integer version.
+    mv "$STAGE/kindle-screen-control_${KPM_VERSION}_kindlehf.kpkg" "$STAGE/$KPM_NAME.kpkg"
 else
     # Offline equivalent of kpm-helper.py package pack for this v2 manifest.
     python3 - "$KPM_STAGE" "$STAGE/$KPM_NAME.kpkg" <<'PYTHON'
