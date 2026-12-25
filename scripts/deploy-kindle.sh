@@ -25,6 +25,7 @@ cp "${ROOT_DIR}/LICENSE" "${ROOT_DIR}/NOTICE" "${ROOT_DIR}/TESTING.md" "${STAGE}
 cp "${ROOT_DIR}/ksc-ui/assets/fonts/OFL-Liberation.txt" "${STAGE}/kindle-screen-control/"
 cp "${ROOT_DIR}/dist/kscd" "${ROOT_DIR}/dist/ksc-ui" "${STAGE}/kindle-screen-control/bin/"
 cp "${ROOT_DIR}/scripts/kindle/start.sh" \
+   "${ROOT_DIR}/kual/bin/firewall.sh" \
    "${ROOT_DIR}/scripts/kindle/stop.sh" \
    "${ROOT_DIR}/scripts/kindle/status.sh" \
    "${ROOT_DIR}/scripts/kindle/diag.sh" \
@@ -55,7 +56,7 @@ tar -C "${STAGE}" -cf - kindle-screen-control documents | \
         if [ -f /var/run/kscd.pid ]; then
             pid=$(cat /var/run/kscd.pid 2>/dev/null || true)
             case "$pid" in
-                ''|*[!0-9]*|0|1) pid="" ;;
+                ""|*[!0-9]*|0|1) pid="" ;;
             esac
             if [ -n "$pid" ] && [ -d "/proc/$pid" ]; then
                 exe=$(readlink "/proc/$pid/exe" 2>/dev/null || true)

@@ -783,26 +783,36 @@ fn handle_logs(
     }
 }
 
-fn append_settle_result(
+fn finish_action_wait(
     state: &AppState,
     resp: &mut serde_json::Value,
-    before: &str,
+    detail: String,
+    before: Option<&str>,
     wait_change_ms: u64,
     settle_ms: u64,
-) {
-    let (changed, settled, hash, elapsed_ms) =
-        wait_for_frame_settle(state, before, wait_change_ms, settle_ms, 100);
+) -> String {
+    if wait_change_ms == 0 {
+        return detail;
+    }
+    // Repaint can recover a missing framebuffer, but without a baseline we
+    // cannot tell whether the pixels changed. Keep the successful action.
+    let (changed, settled, hash, elapsed_ms) = before.map_or_else(Default::default, |hash| {
+        wait_for_frame_settle(state, hash, wait_change_ms, settle_ms, 100)
+    });
     // The action already ran. A failed read must not invite an automatic replay.
+    resp["elapsed_ms"] = serde_json::json!(elapsed_ms);
     if hash.is_empty() {
         resp["wait_error"] = serde_json::json!("framebuffer unavailable");
+        format!("{detail} wait_error")
     } else {
         resp["changed"] = serde_json::json!(changed);
         if settle_ms > 0 {
             resp["settled"] = serde_json::json!(settled);
         }
         resp["hash"] = serde_json::json!(hash);
+        let status = if changed { "changed" } else { "unchanged" };
+        format!("{detail} {status}")
     }
-    resp["elapsed_ms"] = serde_json::json!(elapsed_ms);
 }
 
 struct GestureMeta<'a> {
@@ -858,16 +868,14 @@ fn send_gesture(
     }
     input::reset_idle_timer();
     state.live.activity();
-    let final_detail = if let Some(before) = before {
-        append_settle_result(state, &mut resp, &before, wait_change_ms, settle_ms);
-        match resp.get("changed").and_then(|v| v.as_bool()) {
-            Some(true) => format!("{detail} changed"),
-            Some(false) => format!("{detail} unchanged"),
-            None => format!("{detail} wait_error"),
-        }
-    } else {
-        detail
-    };
+    let final_detail = finish_action_wait(
+        state,
+        &mut resp,
+        detail,
+        before.as_deref(),
+        wait_change_ms,
+        settle_ms,
+    );
     state.log_activity(client, action, final_detail, 200, started);
     write_json(writer, "200 OK", &resp)
 }
@@ -1133,6 +1141,7 @@ fn handle_swipe(
     let (tx2, ty2) = input::map_screen_to_touch(px2, py2, dw, dh, &touch, rotate);
     let duration_ms = body.duration_ms.unwrap_or(250).clamp(10, 10_000);
     let steps = body.steps.unwrap_or(15).clamp(2, 120);
+    let timing = input::MotionTiming::swipe(duration_ms, steps);
     let wait_change_ms = body.wait_change_ms.unwrap_or(0);
     let settle_ms = body.settle_ms.unwrap_or(0);
     let detail = if let Some(dir) = &body.direction {
@@ -1156,9 +1165,10 @@ fn handle_swipe(
             "x1": tx1, "y1": ty1,
             "x2": tx2, "y2": ty2,
             "duration_ms": duration_ms,
+            "min_duration_ms": timing.min_duration_ms(),
             "steps": steps
         }),
-        || input::inject_swipe(&touch, tx1, ty1, tx2, ty2, duration_ms, steps),
+        || input::inject_swipe(&touch, tx1, ty1, tx2, ty2, timing),
     )
 }
 
@@ -1215,13 +1225,15 @@ fn handle_pinch(
     let end_dist = body.end_dist.unwrap_or(420);
     let duration_ms = body.duration_ms.unwrap_or(300).clamp(10, 10_000);
     let steps = body.steps.unwrap_or(15).clamp(2, 120);
+    let timing = input::MotionTiming::pinch(duration_ms, steps);
+    let min_duration_ms = timing.min_duration_ms();
     let detail = format!("({px:.0},{py:.0}) {start_dist}->{end_dist}");
 
     let Ok(guard) = state.input_lock.try_lock() else {
         state.log_activity(client, "pinch", format!("{detail} busy"), 409, started);
         return write_error(writer, "409 Conflict", "input busy");
     };
-    let result = input::inject_pinch(&touch, cx, cy, start_dist, end_dist, duration_ms, steps);
+    let result = input::inject_pinch(&touch, cx, cy, start_dist, end_dist, timing);
     drop(guard);
     match result {
         Ok(()) => {
@@ -1231,7 +1243,12 @@ fn handle_pinch(
             write_json(
                 writer,
                 "200 OK",
-                &serde_json::json!({"ok": true, "cx": cx, "cy": cy, "start_dist": start_dist, "end_dist": end_dist}),
+                &serde_json::json!({
+                    "ok": true, "cx": cx, "cy": cy,
+                    "start_dist": start_dist, "end_dist": end_dist,
+                    "duration_ms": duration_ms, "steps": steps,
+                    "min_duration_ms": min_duration_ms
+                }),
             )
         }
         Err(e) => {
@@ -1463,17 +1480,14 @@ fn handle_repaint(
     if !errors.is_empty() {
         resp["errors"] = serde_json::json!(errors);
     }
-    let actions_str = actions.join(",");
-    let detail = if let Some(before) = before {
-        append_settle_result(state, &mut resp, &before, wait_change_ms, settle_ms);
-        match resp.get("changed").and_then(|v| v.as_bool()) {
-            Some(true) => format!("{actions_str} changed"),
-            Some(false) => format!("{actions_str} unchanged"),
-            None => format!("{actions_str} wait_error"),
-        }
-    } else {
-        actions_str
-    };
+    let detail = finish_action_wait(
+        state,
+        &mut resp,
+        actions.join(","),
+        before.as_deref(),
+        wait_change_ms,
+        settle_ms,
+    );
     state.log_activity(client, "repaint", detail, 200, started);
     write_json(writer, "200 OK", &resp)
 }
@@ -1526,6 +1540,36 @@ fn write_response(
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn repaint_without_baseline_reports_wait_error_after_success() {
+        let state = AppState {
+            fb_device: String::new(),
+            live: Default::default(),
+            activity: Default::default(),
+            input: Arc::new(InputDevices {
+                supported_keys: vec![],
+                touch: None,
+                power_key: None,
+                page_keys: None,
+                all_names: vec![],
+            }),
+            input_lock: Default::default(),
+            token: None,
+            rotate_override: None,
+        };
+        let mut resp = serde_json::json!({"ok": true, "actions": ["xrefresh"]});
+        let detail = finish_action_wait(&state, &mut resp, "xrefresh".into(), None, 0, 0);
+        assert!(resp.get("wait_error").is_none());
+        let detail = finish_action_wait(&state, &mut resp, detail, None, 500, 100);
+        assert_eq!(detail, "xrefresh wait_error");
+        assert_eq!(resp["ok"], true);
+        assert_eq!(resp["actions"][0], "xrefresh");
+        assert_eq!(resp["wait_error"], "framebuffer unavailable");
+        assert_eq!(resp["elapsed_ms"], 0);
+        assert!(resp.get("changed").is_none());
+        assert!(resp.get("settled").is_none());
+    }
 
     #[test]
     fn test_parse_query_and_decode() {

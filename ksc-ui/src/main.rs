@@ -3,6 +3,8 @@
 
 mod config;
 mod service;
+mod update;
+mod update_ui;
 
 use std::sync::{Arc, Mutex};
 
@@ -27,6 +29,7 @@ struct AppContext {
     paths: ServicePaths,
     config: KscConfig,
     draft_rotate: RotateMode,
+    config_invalid: bool,
 }
 
 fn truncate_dialog_message(message: &str) -> String {
@@ -100,11 +103,25 @@ fn sync_draft_from_config(app: &AppWindow, ctx: &mut AppContext) {
 }
 
 /// Apply an updated config, save it, and restart kscd if it is currently running.
+fn save_checked(ctx: &AppContext, config: &KscConfig) -> Result<(), String> {
+    if ctx.config_invalid || load_config(&ctx.paths.config_path()).is_err() {
+        return Err(ctx
+            .config
+            .language
+            .tr(
+                "Corrige config.toml y vuelve a abrir la aplicación. Se conservan tus ajustes.",
+                "Fix config.toml and reopen the app. Your settings have been kept.",
+            )
+            .to_string());
+    }
+    save_config(&ctx.paths.config_path(), config)
+}
+
 fn apply_config_and_maybe_restart(
     ctx: &mut AppContext,
     updated: KscConfig,
 ) -> Result<Option<u32>, String> {
-    save_config(&ctx.paths.config_path(), &updated)?;
+    save_checked(ctx, &updated)?;
     ctx.config = updated;
     if is_running(&ctx.paths).is_some() {
         restart_service(&ctx.paths, &ctx.config).map(Some)
@@ -166,18 +183,27 @@ fn main() {
     app.set_app_version(env!("CARGO_PKG_VERSION").into());
 
     let paths = ServicePaths::default();
-    let initial_config = match load_config(&paths.config_path()) {
+    let loaded = load_config(&paths.config_path());
+    let config_invalid = loaded.is_err();
+    let initial_config = match loaded {
         Ok(cfg) => cfg,
         Err(err) => {
-            let default_cfg = KscConfig::default();
+            let default_cfg = KscConfig {
+                bind_mode: BindMode::Local,
+                ..KscConfig::default()
+            };
             let lang = default_cfg.language;
             show_dialog(
                 &app,
                 lang.tr("Aviso de configuración", "Configuration notice"),
                 &if lang.is_en() {
-                    format!("Using default settings. Details: {err}")
+                    format!(
+                        "Fix config.toml and reopen the app. Startup and saving disabled. {err}"
+                    )
                 } else {
-                    format!("Se usaron valores por defecto. Detalle: {err}")
+                    format!(
+                        "Corrige config.toml y vuelve a abrir la app. Inicio y guardado deshabilitados. {err}"
+                    )
                 },
             );
             default_cfg
@@ -189,6 +215,7 @@ fn main() {
         paths,
         config: initial_config,
         draft_rotate,
+        config_invalid,
     }));
 
     {
@@ -232,7 +259,7 @@ fn main() {
                 let res = if is_running(&c.paths).is_some() {
                     stop_service(&c.paths).map(|()| None)
                 } else {
-                    save_config(&c.paths.config_path(), &c.config)
+                    save_checked(c, &c.config)
                         .and_then(|()| start_service(&c.paths, &c.config).map(Some))
                 };
                 res.err().map(|err| ("Error".to_string(), err))
@@ -247,8 +274,8 @@ fn main() {
         app.on_restart_service(move || {
             run_busy_action(&weak, &ctx, false, |c| {
                 let lang = c.config.language;
-                let res = save_config(&c.paths.config_path(), &c.config)
-                    .and_then(|()| restart_service(&c.paths, &c.config));
+                let res =
+                    save_checked(c, &c.config).and_then(|()| restart_service(&c.paths, &c.config));
                 Some(match res {
                     Ok(pid) => (
                         lang.tr("Servicio reiniciado", "Service restarted")
@@ -446,5 +473,37 @@ fn main() {
         });
     }
 
+    update_ui::connect(&app, ctx.lock().unwrap().paths.clone());
     app.run().expect("Event loop error");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invalid_settings_are_not_overwritten_even_after_config_changes() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = ServicePaths {
+            base_dir: root.path().to_path_buf(),
+            ..Default::default()
+        };
+        let invalid = "bind_mode = \"local\"\nauth_enabled = true\n";
+        std::fs::write(paths.config_path(), invalid).unwrap();
+        assert!(load_config(&paths.config_path()).is_err());
+        let mut ctx = AppContext {
+            paths,
+            config: KscConfig::default(),
+            draft_rotate: RotateMode::Auto,
+            config_invalid: true,
+        };
+        for state in [true, false] {
+            ctx.config_invalid = state;
+            assert!(save_checked(&ctx, &ctx.config).is_err());
+            assert_eq!(
+                std::fs::read_to_string(ctx.paths.config_path()).unwrap(),
+                invalid
+            );
+        }
+    }
 }

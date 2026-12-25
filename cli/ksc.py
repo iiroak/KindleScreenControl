@@ -73,7 +73,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_cfg.add_argument("--default-log", dest="cfg_default_log", default=None, help="Set default log path (for 'config set')")
     p_cfg.add_argument("--preset", dest="cfg_preset", choices=("agent", "fast", "full"), default=None, help="Set default image preset (for 'config set')")
 
-    p_clean = sub.add_parser("cleanup", help="Remove temporary screenshots from /tmp/ksc-shots")
+    p_clean = sub.add_parser("cleanup", help="Remove auto-named screenshots from KSC_SHOT_DIR (default /tmp/ksc-shots)")
     p_clean.add_argument("--max-age-min", type=float, default=60.0, help="Remove files older than N minutes")
     p_clean.add_argument("--all", action="store_true", help="Remove all temporary screenshots")
 
@@ -166,7 +166,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--settle", type=int, default=500, help="Default settle_ms per step")
     p_run.add_argument("--shot-each", action="store_true", help="Capture a screenshot after every step")
     p_run.add_argument("--no-shot", action="store_true", help="Skip final screenshot")
-    p_run.add_argument("--stop-on-no-change", action="store_true", help="Abort sequence if a waited step does not change screen")
+    p_run.add_argument("--stop-on-no-change", action="store_true", help="Abort sequence if a waited step cannot confirm a screen change")
     p_run.add_argument("--log", default=None, help="Log path to delta across the whole sequence")
     p_run.add_argument("--log-grep", default="")
     p_run.add_argument("--log-max", type=int, default=60)
@@ -503,7 +503,7 @@ def main() -> None:
             if not res.get("ok"):
                 ok = False
                 break
-            if ns.stop_on_no_change and res.get("changed") is False:
+            if ns.stop_on_no_change and (res.get("changed") is False or res.get("wait_error")):
                 ok = False
                 break
 

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Page } from "../page.slint";
 import { Theme } from "../theme.slint";
+import { Button } from "../button.slint";
 
 export component AboutPage inherits Page {
     in property <bool> is-en: false;
-    in property <string> app-version: "2026.12.25";
+    in property <bool> checking: false;
+    callback check-update();
+    in property <string> app-version: "2026.12.26";
 
     Text {
         text: "KindleScreenControl";
@@ -92,14 +95,13 @@ export component AboutPage inherits Page {
         }
     }
 
-    Text {
-        text: root.is-en
-            ? "The source code is free and open on GitHub. If you find it useful, visit the repository and leave a star!"
-            : "El código es libre y está disponible en GitHub. Si te resultó útil, visítalo y deja tu estrella.";
-        font-family: Theme.font-sans;
-        font-size: root.root-height * 0.0185;
-        color: Theme.ink-secondary;
-        wrap: word-wrap;
-        horizontal-alignment: center;
+    Button {
+        root-height: root.root-height;
+        primary: true;
+        disabled: root.checking;
+        text: root.checking
+            ? (root.is-en ? "Checking GitHub…" : "Consultando GitHub…")
+            : (root.is-en ? "Check for updates" : "Buscar actualizaciones");
+        clicked => { root.check-update(); }
     }
 }

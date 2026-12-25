@@ -158,6 +158,23 @@ test('auth token persists across reloads, from URL, and clears on 401', async ()
   assert.deepEqual(fromUrl.replaced, ['/']);
 });
 
+test('custom tokens keep case and punctuation when typed or pasted', () => {
+  for (const [value, literal] of [['Ab-c', false], ['abcDefghijk', false], ['abcdwxyz', true], ['abcd-Wxyz', true]]) {
+    for (const paste of [true, false]) {
+      const {element, requests} = viewer();
+      element('literalToken').checked = literal;
+      const input = element('token');
+      for (const part of paste ? [value] : value) {
+        input.value += part;
+        input.oninput?.({target:input});
+      }
+      assert.equal(input.value, value);
+      element('authForm').onsubmit({preventDefault() {}});
+      assert.equal(requests[0].auth, 'Bearer ' + value);
+    }
+  }
+});
+
 test('language follows the browser until changed and updates existing status and metrics', () => {
   const {context, element, storage} = viewer({language:'en-US'});
   assert.equal(context.document.documentElement.lang, 'en');

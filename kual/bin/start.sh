@@ -24,17 +24,20 @@ if [ -f "$PID_FILE" ]; then
     fi
 fi
 
-if command -v iptables >/dev/null 2>&1; then
-    if ! iptables -C INPUT -p tcp --dport "${PORT}" -j ACCEPT 2>/dev/null; then
-        iptables -A INPUT -p tcp --dport "${PORT}" -j ACCEPT 2>/dev/null || true
-    fi
-fi
+. "${EXT_DIR}/bin/firewall.sh"
+firewall_close
 
 nohup "$BIN" --port "$PORT" </dev/null >"$LOG_FILE" 2>&1 &
-echo $! >"${PID_FILE}"
+NEW_PID=$!
+echo "$NEW_PID" >"${PID_FILE}"
 sleep 1
-if kill -0 "$(cat "${PID_FILE}")" 2>/dev/null; then
-    echo "kscd started on port ${PORT} (pid $(cat "${PID_FILE}"))"
+if kill -0 "$NEW_PID" 2>/dev/null; then
+    if ! firewall_open "$PORT"; then
+        kill "$NEW_PID" 2>/dev/null || true
+        rm -f "$PID_FILE"
+        exit 1
+    fi
+    echo "kscd started on port ${PORT} (pid $NEW_PID)"
 else
     rm -f "$PID_FILE"
     echo "kscd failed to start; check ${LOG_FILE}"

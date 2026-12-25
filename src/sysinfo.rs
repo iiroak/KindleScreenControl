@@ -361,19 +361,28 @@ fn log_tail_bytes(path: &str, since_bytes: Option<u64>) -> io::Result<(Vec<u8>, 
     if !metadata.is_file() || opened != target {
         return Err(denied());
     }
-    let file_size = metadata.len();
+    read_log_snapshot(&mut file, metadata.len(), since_bytes)
+}
+
+fn read_log_snapshot(
+    file: &mut (impl Read + Seek),
+    file_size: u64,
+    since_bytes: Option<u64>,
+) -> io::Result<(Vec<u8>, u64, bool)> {
     let tail_start = file_size.saturating_sub(MAX_TAIL_BYTES);
     let (start, truncated) = match since_bytes {
         Some(offset) if offset > file_size => (tail_start, true),
-        Some(offset) => (offset.max(tail_start), false),
+        Some(offset) => (offset.max(tail_start), offset < tail_start),
         None => (tail_start, false),
     };
     if start >= file_size {
         return Ok((Vec::new(), file_size, truncated));
     }
     file.seek(SeekFrom::Start(start))?;
-    let mut buf = Vec::new();
-    file.take(MAX_TAIL_BYTES).read_to_end(&mut buf)?;
+    // Do not return later appends twice by reading past the advertised cursor.
+    // A concurrent truncate must not advance it past bytes we never received.
+    let mut buf = vec![0; (file_size - start) as usize];
+    file.read_exact(&mut buf)?;
     Ok((buf, file_size, truncated))
 }
 
@@ -402,14 +411,19 @@ pub fn read_log_tail_since(
         let (buf, file_size, trunc) = log_tail_bytes(path, since_bytes)?;
         (buf, false, Some(file_size), trunc)
     };
-    let mut lines: Vec<String> = String::from_utf8_lossy(&bytes)
+    let text = String::from_utf8_lossy(&bytes);
+    let mut matches = text
         .lines()
         .rev()
         .filter(|l| !kernel_only || l.contains("kernel:"))
-        .filter(|l| l.contains(grep.unwrap_or_default()))
+        .filter(|l| l.contains(grep.unwrap_or_default()));
+    let mut lines: Vec<String> = matches
+        .by_ref()
         .take(max_lines.clamp(1, 2000))
         .map(str::to_owned)
         .collect();
+    let truncated =
+        truncated || (size.is_some() && since_bytes.is_some() && matches.next().is_some());
     lines.reverse();
     Ok(LogTail {
         lines,
@@ -525,6 +539,29 @@ mod tests {
     }
 
     #[test]
+    fn log_snapshot_respects_sampled_size_and_byte_limit() {
+        let mut file = io::Cursor::new(b"old\nnew\nmore\n");
+        let (chunk, cursor, truncated) = read_log_snapshot(&mut file, 8, Some(4)).unwrap();
+        assert_eq!(chunk, b"new\n");
+        assert!(!truncated);
+        let (next, _, _) = read_log_snapshot(&mut file, 13, Some(cursor)).unwrap();
+        assert_eq!(next, b"more\n");
+        assert_eq!(
+            read_log_snapshot(&mut file, 14, Some(cursor))
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::UnexpectedEof
+        );
+
+        let size = MAX_TAIL_BYTES + 1;
+        let mut file = io::Cursor::new(vec![b'x'; size as usize]);
+        let (tail, _, truncated) = read_log_snapshot(&mut file, size, Some(0)).unwrap();
+        assert_eq!(tail.len() as u64, MAX_TAIL_BYTES);
+        assert!(truncated);
+        assert!(!read_log_snapshot(&mut file, size, Some(1)).unwrap().2);
+    }
+
+    #[test]
     fn test_log_tail_since_cursor_and_truncation() {
         let dir = std::env::temp_dir().join(format!("ksc-log-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
@@ -551,8 +588,12 @@ mod tests {
         assert!(!delta.truncated);
 
         // Grep applies only to delta lines.
-        let filtered = read_log_tail_since(path_str, 50, Some("warn"), initial.size).unwrap();
+        let limited = read_log_tail_since(path_str, 1, None, initial.size).unwrap();
+        assert_eq!(limited.lines, ["warn4"]);
+        assert!(limited.truncated);
+        let filtered = read_log_tail_since(path_str, 1, Some("warn"), initial.size).unwrap();
         assert_eq!(filtered.lines, ["warn4"]);
+        assert!(!filtered.truncated);
 
         // Truncating / rotating sets truncated=true and reads from the new start.
         fs::write(&path, "rotated\n").unwrap();

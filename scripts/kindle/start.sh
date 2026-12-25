@@ -17,7 +17,7 @@ ENV_TOKEN_SET=0
 [ -n "${KSCD_PORT+x}" ] && ENV_PORT_SET=1
 [ -n "${KSCD_TOKEN+x}" ] && ENV_TOKEN_SET=1
 
-CFG_PORT="${KSCD_PORT:-6789}"
+CFG_PORT="${KSCD_PORT-6789}"
 CFG_BIND_MODE="lan"
 CFG_ROTATE="auto"
 CFG_AUTH_ENABLED="false"
@@ -46,25 +46,37 @@ unquote() {
     esac
 }
 
-if [ -f "$CONFIG_FILE" ]; then
+if [ -e "$CONFIG_FILE" ]; then
+    [ -f "$CONFIG_FILE" ] && [ -r "$CONFIG_FILE" ] || {
+        echo "No se puede leer config.toml" >&2
+        exit 1
+    }
     while IFS= read -r line || [ -n "$line" ]; do
         # Strip CRLF
         line=$(printf '%s' "$line" | tr -d '\r')
         # Ignore full-line comments and blank lines
         case "$(trim "$line")" in
             ""|\#*) continue ;;
+            *=*) ;;
+            *) echo "Línea inválida en config.toml" >&2; exit 1 ;;
         esac
         key=$(trim "${line%%=*}")
         raw_val="${line#*=}"
         raw_val=$(trim "$raw_val")
         # Strip trailing inline comment for unquoted values
         case "$raw_val" in
-            \"*\"*)
+            \"*)
+                printf '%s\n' "$raw_val" | grep -Eq '^"([^"\\]|\\["\\])*"([[:space:]]*#.*)?$' || {
+                    echo "Cadena inválida en config.toml" >&2; exit 1
+                }
                 # Strip inline comment outside quoted string (handles escaped quotes).
                 val=$(printf '%s' "$raw_val" | sed 's/^\("\([^"\\]*\\.\)*[^"\\]*"\)[[:space:]]*#.*/\1/')
                 val=$(unquote "$val")
                 ;;
-            \'*\'*)
+            \'*)
+                printf '%s\n' "$raw_val" | grep -Eq "^'[^']*'([[:space:]]*#.*)?$" || {
+                    echo "Cadena inválida en config.toml" >&2; exit 1
+                }
                 val=$(printf '%s' "$raw_val" | sed "s/^\('[^']*'\)[[:space:]]*#.*/\1/")
                 val=$(unquote "$val")
                 ;;
@@ -73,13 +85,37 @@ if [ -f "$CONFIG_FILE" ]; then
                 ;;
         esac
         case "$key" in
+            "") echo "Clave vacía en config.toml" >&2; exit 1 ;;
             port) [ "$ENV_PORT_SET" -eq 0 ] && CFG_PORT="$val" ;;
             bind_mode) CFG_BIND_MODE="$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" ;;
             rotate) CFG_ROTATE="$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" ;;
             auth_enabled) CFG_AUTH_ENABLED="$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" ;;
             token) [ "$ENV_TOKEN_SET" -eq 0 ] && CFG_TOKEN="$val" ;;
+            language)
+                case "$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" in
+                    es|en|es[_-]*|en[_-]*) ;;
+                    *) echo "Idioma inválido en config.toml" >&2; exit 1 ;;
+                esac
+                ;;
         esac
     done < "$CONFIG_FILE"
+fi
+
+case "$CFG_AUTH_ENABLED" in
+    true|false) ;;
+    *) echo "auth_enabled debe ser true o false" >&2; exit 1 ;;
+esac
+if [ "$CFG_AUTH_ENABLED" = true ] || [ -n "${KSCD_TOKEN:-}" ]; then
+    case "$CFG_TOKEN" in
+        *[![:space:]]*) ;;
+        *) echo "Se requiere un código de acceso" >&2; exit 1 ;;
+    esac
+    case "$CFG_TOKEN" in
+        *[[:cntrl:]]*) echo "Código de acceso inválido" >&2; exit 1 ;;
+    esac
+    export KSCD_TOKEN="$CFG_TOKEN"
+else
+    unset KSCD_TOKEN
 fi
 
 # Validate port
@@ -129,13 +165,6 @@ if [ -f "$PID_FILE" ]; then
     rm -f "$PID_FILE"
 fi
 
-# Ensure TCP port is allowed on Kindle firewall only when binding on LAN.
-if [ "$OPEN_FIREWALL" -eq 1 ] && command -v iptables >/dev/null 2>&1; then
-    if ! iptables -C INPUT -p tcp --dport "$CFG_PORT" -j ACCEPT 2>/dev/null; then
-        iptables -A INPUT -p tcp --dport "$CFG_PORT" -j ACCEPT 2>/dev/null || true
-    fi
-fi
-
 # Build launch args
 set -- --bind "${BIND_IP}:${CFG_PORT}"
 case "$CFG_ROTATE" in
@@ -144,25 +173,21 @@ case "$CFG_ROTATE" in
     *) echo "Rotación inválida: $CFG_ROTATE" >&2; exit 1 ;;
 esac
 
-# Pass token via environment (never on argv)
-if [ "$ENV_TOKEN_SET" -eq 1 ]; then
-    if [ -n "${KSCD_TOKEN:-}" ]; then
-        export KSCD_TOKEN
-    else
-        unset KSCD_TOKEN 2>/dev/null || true
-    fi
-elif [ "$CFG_AUTH_ENABLED" = "true" ] && [ -n "$CFG_TOKEN" ]; then
-    export KSCD_TOKEN="$CFG_TOKEN"
-else
-    unset KSCD_TOKEN 2>/dev/null || true
-fi
-
+# Discard a stale rule after an unclean shutdown. Only open the new port
+# once the daemon has actually survived startup.
+. "${BASE_DIR}/bin/firewall.sh"
+firewall_close
 nohup "$BIN" "$@" </dev/null >"$LOG_FILE" 2>&1 &
 NEW_PID=$!
 echo "$NEW_PID" > "$PID_FILE"
 sleep 1
 
 if kill -0 "$NEW_PID" 2>/dev/null; then
+    if [ "$OPEN_FIREWALL" -eq 1 ] && ! firewall_open "$CFG_PORT"; then
+        kill "$NEW_PID" 2>/dev/null || true
+        rm -f "$PID_FILE"
+        exit 1
+    fi
     echo "kscd iniciado en ${BIND_IP}:${CFG_PORT} (pid $NEW_PID)"
 else
     rm -f "$PID_FILE"

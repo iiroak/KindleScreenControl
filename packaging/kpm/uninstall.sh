@@ -6,13 +6,13 @@ set -eu
 BASE_DIR="/mnt/us/kindle-screen-control"
 
 if [ -x "${BASE_DIR}/bin/stop.sh" ]; then
-    "${BASE_DIR}/bin/stop.sh" || true
+    "${BASE_DIR}/bin/stop.sh"
 fi
 
 rm -f /mnt/us/documents/KindleScreenControl.sh
 
 # KPM owns the package tree. Remove only the external files we installed.
-for file in kscd ksc-ui start.sh stop.sh status.sh diag.sh library.sh; do
+for file in kscd ksc-ui start.sh stop.sh status.sh diag.sh library.sh firewall.sh; do
     rm -f "${BASE_DIR}/bin/$file"
 done
 for file in LICENSE NOTICE TESTING.md OFL-Liberation.txt; do

@@ -21,9 +21,9 @@ Keep generated packages and device captures out of Git. Preserve the [license](L
 Use Linux with stable Rust, rustfmt, Clippy, a C compiler, Bash, Python 3 with Pillow and a recent Node.js. Run from the repository root. The Python integration tests use the debug daemon built by the fourth command.
 
 ```sh
-cargo fmt --check
-cargo test --locked
-cargo clippy --locked --all-targets -- -D warnings
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo build --locked
 python3 -m unittest discover -s tests -v
 node --test tests/viewer.test.js

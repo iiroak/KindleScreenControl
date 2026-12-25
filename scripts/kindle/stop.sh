@@ -7,8 +7,15 @@ BASE_DIR="${KSC_BASE_DIR:-/mnt/us/kindle-screen-control}"
 NEW_BIN="${BASE_DIR}/bin/kscd"
 LEGACY_BIN="/mnt/us/extensions/kindle-screen-control/bin/kscd"
 PID_FILE="${KSC_PID_FILE:-/var/run/kscd.pid}"
+# A stop script piped over SSH must also handle pre-updater installs.
+if [ -r "${BASE_DIR}/bin/firewall.sh" ]; then
+    . "${BASE_DIR}/bin/firewall.sh"
+else
+    firewall_close() { [ ! -f "${PID_FILE}.firewall" ]; }
+fi
 
 if [ ! -f "$PID_FILE" ]; then
+    firewall_close
     echo "kscd no está en ejecución"
     exit 0
 fi
@@ -24,6 +31,7 @@ if [ -d "/proc/$PID" ]; then
     if [ "$EXE" != "$NEW_BIN" ] && [ "$EXE" != "$LEGACY_BIN" ]; then
         echo "Archivo PID obsoleto; no se detiene un proceso ajeno." >&2
         rm -f "$PID_FILE"
+        firewall_close
         exit 0
     fi
     kill "$PID" 2>/dev/null || true
@@ -44,4 +52,5 @@ if [ -d "/proc/$PID" ]; then
 fi
 
 rm -f "$PID_FILE"
+firewall_close
 echo "kscd detenido"

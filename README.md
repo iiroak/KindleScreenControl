@@ -28,13 +28,13 @@ On 32-bit ARM Linux, the kernel expects a **16-byte** `struct input_event` (32-b
 
 You need a **jailbroken Kindle** with an external launcher or SSH. Use a trusted network. By default anyone who can reach port 6789 can control the reader. [Configure access](#security) before starting the server.
 
-**v2026.12.25** uses calendar versions (year.month.day). The same static ARMv7 hard-float binaries target generations 11 and 12. Earlier hardware tests cover the Paperwhite 12 only. This release and its KPM hooks still need on-device testing.
+**v2026.12.26** uses calendar versions (year.month.day). The same static ARMv7 hard-float binaries target generations 11 and 12. Earlier hardware tests cover the Paperwhite 12 only. This release and its KPM hooks still need on-device testing.
 
-Choose one installation method. All three share the same files. Back up `config.toml` before switching methods. Verify downloads with [SHA256SUMS](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.25/SHA256SUMS).
+Choose one installation method. All three share the same files. Back up `config.toml` before switching methods. Verify downloads with [SHA256SUMS](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26/SHA256SUMS).
 
 ### USB
 
-Download [KindleScreenControl-v2026.12.25-kindle.zip](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.25/KindleScreenControl-v2026.12.25-kindle.zip) and extract it directly to the root of the Kindle drive (`/mnt/us/`). Your launcher must support Library scripts. Check for these paths before ejecting the drive.
+Download [KindleScreenControl-v2026.12.26-kindle.zip](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26/KindleScreenControl-v2026.12.26-kindle.zip) and extract it directly to the root of the Kindle drive (`/mnt/us/`). Your launcher must support Library scripts. Check for these paths before ejecting the drive.
 
 - `/mnt/us/documents/KindleScreenControl.sh` — appears as a book titled **Kindle Screen Control** in your Library.
 - `/mnt/us/kindle-screen-control/` — contains `ksc-ui`, `kscd`, and helper scripts.
@@ -43,10 +43,10 @@ Safely eject the Kindle and tap **Kindle Screen Control** in your Library. On fi
 
 ### KPM
 
-With [KPM](https://github.com/KindleModding/KPM) installed, copy [kindle-screen-control_2026.12.25_kindlehf.kpkg](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.25/kindle-screen-control_2026.12.25_kindlehf.kpkg) to the root of the Kindle drive **without extracting it**. Eject the drive and run these commands in a Kindle shell.
+With [KPM](https://github.com/KindleModding/KPM) installed, copy [kindle-screen-control_2026.12.26_kindlehf.kpkg](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26/kindle-screen-control_2026.12.26_kindlehf.kpkg) to the root of the Kindle drive **without extracting it**. Eject the drive and run these commands in a Kindle shell.
 
 ```sh
-/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.25_kindlehf.kpkg
+/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.26_kindlehf.kpkg
 /var/local/kmc/bin/kpm launch kindle-screen-control
 ```
 
@@ -80,13 +80,21 @@ Run on Linux with Docker, Bash, Python 3, `file` and `sha256sum`.
 
 The outputs in `dist/` include `kscd`, `ksc-ui`, the USB ZIP, a KPM v2 package and `SHA256SUMS`. Packaging works offline. For the [official packaging workflow](https://kindlemodding.org/kindle-dev/kpm/creating-a-package.html), set `KPM_HELPER` to the path of [kpm-helper.py](https://github.com/KindleModding/KPM/blob/4800e09412ceee6cc85ca924dc13fb27ba867d9b/kpm-helper.py) with Python 3.12 or newer before running the second script.
 
+## Updating from the Kindle
+
+Install **v2026.12.26** once using your existing method. Earlier versions cannot update themselves. Close the app and stop the service before that first upgrade.
+
+When the Kindle app opens, it checks [the latest stable release](https://github.com/iiroak/KindleScreenControl/releases/latest) over HTTPS in the background. Offline checks are silent. You can retry from **About → Check for updates**. Choose **Later** to skip the download or **Install update** to continue. Keep the reader awake, on Wi-Fi and disconnected from USB.
+
+The app verifies the SHA-256 checksum and the package version before stopping the service. KPM installations use the installed package manager. USB and SSH installations take only the standalone files from the same package, without requiring KPM. Your `config.toml` stays in place. After installation, reopen the app from the Library and enable the service when needed. The standalone KUAL extension without the Kindle app and the computer CLI are updated separately.
+
 ## On-device control app (`ksc-ui`)
 
 Open **Kindle Screen Control** from the Kindle Library for a standalone E-Ink UI (inspired by Jobman, zero KUAL dependency), bilingual in Spanish and English (auto-detected from the Kindle locale and configurable in `config.toml`):
 
 - **Control del servicio**: enable, disable, or restart `kscd`, showing PID and URL.
 - **Opciones y red**: choose port (`6789`, `8080`, `8888`, `9000`, or ±1/±10), network scope (**Red local (Wi-Fi)** or **Solo local (127.0.0.1)**), and rotation (`Automática`, `0°`, `90°`, `180°`, `270°`).
-- **Seguridad (Token)**: enable/disable Bearer token auth and generate a readable E-Ink token (`ksc-XXXX-XXXX-XXXX`).
+- **Seguridad (Token)**: enable/disable Bearer token auth and generate a readable E-Ink token (`XXXX-XXXX`).
 - **Estado y registros**: view Wi-Fi IP, URL, firmware, kernel, battery, RAM, and live tail/clear of `/var/tmp/kscd.log`.
 - Tap `×` to exit cleanly back to Kindle Home (also exits automatically on screensaver or USB mass storage).
 
@@ -129,8 +137,7 @@ ksc act swipe left --wait 3000 --settle 500 --no-shot
 # Multi-step sequence in one call
 ksc run --steps '[
   {"action":"tap","nx":0.5,"ny":0.5},
-  {"action":"swipe","direction":"left"},
-  {"action":"wait","wait_change_ms":2000,"settle_ms":500}
+  {"action":"swipe","direction":"left","wait_change_ms":2000,"settle_ms":500}
 ]' --log /mnt/us/sakurareader/sakura.log --stop-on-no-change
 
 # Byte-offset log cursors across deploys or manual steps
@@ -216,14 +223,14 @@ ssh root@<kindle-ip> sh < scripts/recover-ui.sh
 
 The default listener on `0.0.0.0:6789` allows anyone who can reach it to view the screen, inject input and read permitted files. Use a trusted network. To keep the service private, run the binary with `--bind 127.0.0.1:6789` and use SSH forwarding. HTTP has no built-in TLS.
 
-For authentication, set `KSCD_TOKEN` in the launch environment before starting the daemon. The web UI prompts for a token and uses a Bearer header. The CLI reads `KSC_TOKEN` or `~/.config/ksc/config.json` (mode `600`, written with `ksc config set --token-stdin`). The API also accepts a legacy query token, which may be exposed in URLs. Browser requests with a foreign Origin are rejected.
+For authentication, set `KSCD_TOKEN` in the launch environment before starting the daemon. The web UI prompts for a token and uses a Bearer header. Choose literal entry for a custom token that looks like an eight-character Kindle code. The CLI reads `KSC_TOKEN` or `~/.config/ksc/config.json` (mode `600`, written with `ksc config set --token-stdin`). The API also accepts a legacy query token, which may be exposed in URLs. Browser requests with a foreign Origin are rejected.
 
 ## Local checks
 
 ```bash
-cargo fmt --check
-cargo test
-cargo clippy --all-targets -- -D warnings
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo build
 python3 -m unittest discover -s tests -v
 node --test tests/viewer.test.js
