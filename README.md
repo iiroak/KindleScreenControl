@@ -28,13 +28,13 @@ On 32-bit ARM Linux, the kernel expects a **16-byte** `struct input_event` (32-b
 
 You need a **jailbroken Kindle** with an external launcher or SSH. Use a trusted network. By default anyone who can reach port 6789 can control the reader. [Configure access](#security) before starting the server.
 
-**v2026.12.25-4** uses the local date in Santiago. Same-day revisions append a hyphen and an increasing number. The same static ARMv7 hard-float binaries target generations 11 and 12. Earlier hardware tests cover the Paperwhite 12 only. This release and its KPM hooks still need on-device testing.
+**v2026.12.26-1** uses the local date in Santiago. Same-day revisions append a hyphen and an increasing number. The same static ARMv7 hard-float binaries target generations 11 and 12. Earlier hardware tests cover the Paperwhite 12 only. This release and its KPM hooks still need on-device testing.
 
-Choose one installation method. All three share the same files. Back up `config.toml` before switching methods. Verify downloads with [SHA256SUMS](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.25-4/SHA256SUMS).
+Choose one installation method. All three share the same files. Back up `config.toml` before switching methods. Verify downloads with [SHA256SUMS](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-1/SHA256SUMS).
 
 ### USB
 
-Download [KindleScreenControl-v2026.12.25-4-kindle.zip](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.25-4/KindleScreenControl-v2026.12.25-4-kindle.zip) and extract it directly to the root of the Kindle drive (`/mnt/us/`). Your launcher must support Library scripts. Check for these paths before ejecting the drive.
+Download [KindleScreenControl-v2026.12.26-1-kindle.zip](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-1/KindleScreenControl-v2026.12.26-1-kindle.zip) and extract it directly to the root of the Kindle drive (`/mnt/us/`). Your launcher must support Library scripts. Check for these paths before ejecting the drive.
 
 - `/mnt/us/documents/KindleScreenControl.sh` — appears as a book titled **Kindle Screen Control** in your Library.
 - `/mnt/us/kindle-screen-control/` — contains `ksc-ui`, `kscd`, and helper scripts.
@@ -43,10 +43,10 @@ Safely eject the Kindle and tap **Kindle Screen Control** in your Library. On fi
 
 ### KPM
 
-With [KPM](https://github.com/KindleModding/KPM) installed, copy [kindle-screen-control_2026.12.25-4_kindlehf.kpkg](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.25-4/kindle-screen-control_2026.12.25-4_kindlehf.kpkg) to the root of the Kindle drive **without extracting it**. Eject the drive and run these commands in a Kindle shell.
+With [KPM](https://github.com/KindleModding/KPM) installed, copy [kindle-screen-control_2026.12.26-1_kindlehf.kpkg](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-1/kindle-screen-control_2026.12.26-1_kindlehf.kpkg) to the root of the Kindle drive **without extracting it**. Eject the drive and run these commands in a Kindle shell.
 
 ```sh
-/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.25-4_kindlehf.kpkg
+/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.26-1_kindlehf.kpkg
 /var/local/kmc/bin/kpm launch kindle-screen-control
 ```
 
@@ -82,7 +82,7 @@ The outputs in `dist/` include `kscd`, `ksc-ui`, the USB ZIP, a KPM v2 package a
 
 ## Updating from the Kindle
 
-If an older release cannot read hyphenated versions, or a USB/SSH installation of `2026.12.25-1` or `2026.12.25-2` shows “Update incomplete”, stop the service and close the app. Install **v2026.12.25-4** once using the same method. Keep your existing `config.toml`. The fixed updater can replace the Library launcher even when the Kindle treats `documents` as a separate filesystem.
+If an older release cannot read hyphenated versions, or a USB/SSH installation of `2026.12.25-1` or `2026.12.25-2` shows “Update incomplete”, stop the service and close the app. Install **v2026.12.26-1** once using the same method. Keep your existing `config.toml`. The fixed updater can replace the Library launcher even when the Kindle treats `documents` as a separate filesystem.
 
 When the Kindle app opens, it checks [the latest stable release](https://github.com/iiroak/KindleScreenControl/releases/latest) over HTTPS in the background. Offline checks are silent. You can retry from **About → Check for updates**. Choose **Later** to skip the download or **Install update** to continue. Keep the reader awake, on Wi-Fi and disconnected from USB.
 
@@ -168,6 +168,19 @@ ksc cleanup --all
 ```
 
 See [skills/kindle-screen-control/SKILL.md](skills/kindle-screen-control/SKILL.md) for the agent playbook. Older `kscd` binaries without `settle_ms` or `since_bytes` fall back automatically client-side in `ksc_lib.py`.
+
+## Browser console
+
+`scripts/browser-console.sh` records the Kindle browser's JavaScript console (`console.*` messages and uncaught errors) in a log that KindleScreenControl can read. It is not part of the release packages. Run it over SSH from a checkout; nothing is installed:
+
+```bash
+ssh root@<kindle-ip> 'sh -s on' < scripts/browser-console.sh
+ssh root@<kindle-ip> 'sh -s off' < scripts/browser-console.sh
+```
+
+`on` prints the `ksc logs` command for your device. Both actions close the browser; reopen it from the Kindle. `off` or a reboot restores the original launcher. If the browser was already patched to start from another file, the script changes nothing. Every message appears as `INFO:CONSOLE`, DevTools is not available, and the log includes full page URLs. It stays in RAM and is emptied once it passes 2 MB.
+
+Console capture was confirmed with these launcher options on a Paperwhite 12 with firmware 5.20.2. The launchers of the 10th and 11th generation firmware (5.18.1.1.1, 5.19.2 and 5.20.3) were checked offline only.
 
 ## REST API
 
