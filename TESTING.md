@@ -1,6 +1,6 @@
 # Guía de pruebas en Kindle físico
 
-Esta guía permite probar **KindleScreenControl (`kscd` 2026.12.25-2)** en cualquier Kindle desde la **10.ª generación** (2018) en adelante y enviar un informe limpio y útil, sin exponer tu IP ni números de serie.
+Esta guía permite probar **KindleScreenControl (`kscd` 2026.12.25-3)** en cualquier Kindle desde la **10.ª generación** (2018) en adelante y enviar un informe limpio y útil, sin exponer tu IP ni números de serie.
 
 > **Estado actual:** los binarios están verificados contra la ABI y estructura de **13 firmwares oficiales de Amazon** (10.ª gen a 2026) y emulados en ARMv7 (`cortex-a7` y `cortex-a9`). Solo el **Paperwhite 12 (PW6)** tiene pruebas físicas previas ([docs/PW12.md](docs/PW12.md)).
 
@@ -14,18 +14,18 @@ Esta guía permite probar **KindleScreenControl (`kscd` 2026.12.25-2)** en cualq
 
 Elige **una** de las tres opciones:
 
-### Opción A — Paquete USB (`KindleScreenControl-v2026.12.25-2-kindle.zip`)
+### Opción A — Paquete USB (`KindleScreenControl-v2026.12.25-3-kindle.zip`)
 1. Conecta el Kindle por USB.
-2. Descomprime `KindleScreenControl-v2026.12.25-2-kindle.zip` directamente en la raíz del Kindle (`/mnt/us/`), de modo que queden:
+2. Descomprime `KindleScreenControl-v2026.12.25-3-kindle.zip` directamente en la raíz del Kindle (`/mnt/us/`), de modo que queden:
    - `/mnt/us/kindle-screen-control/bin/{kscd,ksc-ui,start.sh,stop.sh,status.sh,diag.sh}`
    - `/mnt/us/documents/KindleScreenControl.sh`
 3. Expulsa el Kindle de forma segura y abre **Kindle Screen Control** desde la Biblioteca.
 
-### Opción B — KPM (`kindle-screen-control_2026.12.25-2_kindlehf.kpkg`)
+### Opción B — KPM (`kindle-screen-control_2026.12.25-3_kindlehf.kpkg`)
 Con KPM instalado, copia el archivo sin descomprimir a la raíz de la unidad. Expúlsala y ejecuta en el Kindle lo siguiente.
 
 ```sh
-/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.25-2_kindlehf.kpkg
+/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.25-3_kindlehf.kpkg
 /var/local/kmc/bin/kpm launch kindle-screen-control
 ```
 
@@ -48,7 +48,8 @@ Si usas KUAL, copia `kual/` en `/mnt/us/extensions/kindle-screen-control/` junto
 1. Abre **Acerca de → Buscar actualizaciones** con Wi-Fi y comprueba el estado de la versión. Sin conexión, la consulta manual debe mostrar un aviso y el arranque normal debe seguir funcionando.
 2. Cuando haya una publicación estable posterior, abre la aplicación y pulsa **Más tarde**. Verifica que la versión y el servicio siguen iguales.
 3. Repite la consulta, acepta la actualización y mantén el dispositivo encendido sin conectar USB. Vuelve a abrir la aplicación desde la Biblioteca, comprueba la nueva versión, los ajustes y el servicio detenido. En una instalación KPM, comprueba también la versión en el gestor.
-4. Habilita el servicio y comprueba que se siguen aplicando el modo de red, el puerto y la autenticación. No adjuntes el código ni el archivo de configuración al informe.
+4. En USB/SSH, comprueba en el Kindle que el lanzador de `documents` coincide con `bin/library.sh` del paquete y que no quedan archivos `.ksc-update-*` en `documents`. El sistema de archivos del lector puede rechazar movimientos a esa carpeta con `EXDEV`.
+5. Habilita el servicio y comprueba que se siguen aplicando el modo de red, el puerto y la autenticación. No adjuntes el código ni el archivo de configuración al informe.
 
 ## 3. Generar el informe de diagnóstico (`ksc-diag.txt`)
 
