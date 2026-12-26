@@ -1,6 +1,6 @@
 [package]
 name = "ksc-ui"
-version = "2026.12.25-3"
+version = "2026.12.25-4"
 edition = "2024"
 description = "Standalone Jobman-style E-Ink control application for KindleScreenControl"
 license = "GPL-3.0-only"
