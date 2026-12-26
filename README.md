@@ -93,7 +93,7 @@ The app verifies the SHA-256 checksum and the package version before stopping th
 Open **Kindle Screen Control** from the Kindle Library for a standalone E-Ink UI (inspired by Jobman, zero KUAL dependency), bilingual in Spanish and English (auto-detected from the Kindle locale and configurable in `config.toml`):
 
 - **Control del servicio**: enable, disable, or restart `kscd`, showing PID and URL.
-- **Opciones y red**: choose port (`6789`, `8080`, `8888`, `9000`, or ±1/±10), network scope (**Red local (Wi-Fi)** or **Solo local (127.0.0.1)**), and rotation (`Automática`, `0°`, `90°`, `180°`, `270°`).
+- **Opciones y red**: choose port (`6789`, `8080`, `8888`, `9000`, or ±1/±10), network scope (**Red local (Wi-Fi)** or **Solo local (127.0.0.1)**), and rotation (`Automática`, `0°`, `90°`, `180°`, `270°`). `Automática` shows the framebuffer as apps draw it. The other values turn the capture and taps clockwise, and the viewer turns the device frame with them.
 - **Seguridad (Token)**: enable/disable Bearer token auth and generate a readable E-Ink token (`XXXX-XXXX`).
 - **Estado y registros**: view Wi-Fi IP, URL, firmware, kernel, battery, RAM, and live tail/clear of `/var/tmp/kscd.log`.
 - Tap `×` to exit cleanly back to Kindle Home (also exits automatically on screensaver or USB mass storage).
@@ -212,6 +212,7 @@ For a patch or a 204, check `X-Frame-Base` against the displayed `X-Frame-Hash`.
 ### Compatibility and error handling
 
 - Tested on a Paperwhite 12 with firmware 5.20.2.0.1. Its `pt_mt` driver uses slot IDs 0 and 1 for injected contacts. Consult `input.supported_keys` before sending a key. The tested reader only advertises Power on its power device.
+- `fb.rotate` in `/api/info` is the clockwise rotation applied to captures and taps, zero unless configured. `fb.driver_rotate` is the panel orientation reported by the driver. It is diagnostic only, because the framebuffer dimensions already include it.
 - If a touchscreen axis cannot be read, `input.touch.estimated_x` or `estimated_y` is true. The fallback uses the unrotated framebuffer dimension for that axis. Check alignment on the device before automating taps.
 - The viewer shows page buttons when available. `pageup` (104) and `pagedown` (109) use `input.page_keys` when detected separately. Page direction depends on orientation and reader settings. An explicit `--key` pins automatic routing to that one device.
 - On `bd71828-pwrkey` devices with `/usr/bin/lipc-set-prop`, a named short power press uses the system power manager. An explicit `hold_ms`, numeric key code or device requests raw evdev. The response reports `via`. Sleep may disconnect Wi-Fi.

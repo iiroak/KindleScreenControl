@@ -464,10 +464,9 @@ fn handle_screen(
             .live
             .snapshot(&state.fb_device, Duration::from_millis(120))
     } else {
-        fb::capture_gray_frame(&state.fb_device, invert)
-            .map(|(info, frame)| (info.rotate, Arc::new(frame)))
+        fb::capture_gray_frame(&state.fb_device, invert).map(|(_, frame)| Arc::new(frame))
     };
-    let (rotation, frame) = match capture {
+    let frame = match capture {
         Ok(res) => res,
         Err(e) => {
             if should_log {
@@ -477,8 +476,8 @@ fn handle_screen(
         }
     };
 
-    let effective_rot = rotate_param.or(state.rotate_override).or(Some(rotation));
-    let (dw, dh) = fb::rotated_dims(frame.width, frame.height, effective_rot.unwrap_or(0));
+    let rotation = rotate_param.or(state.rotate_override).unwrap_or(0);
+    let (dw, dh) = fb::rotated_dims(frame.width, frame.height, rotation);
     if crop.is_some_and(|(x, y, _, _)| x >= dw || y >= dh) {
         if should_log {
             state.log_activity(client, "screen", detail, 400, started);
@@ -487,7 +486,6 @@ fn handle_screen(
     }
     // The frame hash identifies raw pixels. The ETag identifies this PNG variant.
     let (x, y, w, h) = crop.unwrap_or((0, 0, dw, dh));
-    let rotation = effective_rot.unwrap_or_default();
     let etag = format!(
         "\"{}-{rotation}-{x}-{y}-{w}-{h}-{scale}-{invert}\"",
         frame.hash
@@ -508,7 +506,7 @@ fn handle_screen(
     let opts = FrameOptions {
         scale,
         crop,
-        rotate: effective_rot,
+        rotate: Some(rotation),
     };
     let encoded = if let Some(index) = live {
         state.live.render(index, frame.clone(), &opts, &etag, base)
@@ -585,7 +583,7 @@ fn wait_for_frame_settle(
     let mut last_change = start;
 
     loop {
-        let Ok((_, frame)) = state
+        let Ok(frame) = state
             .live
             .snapshot(&state.fb_device, Duration::from_millis(20))
         else {
@@ -647,7 +645,7 @@ fn handle_screen_wait(
     let since = match req.query.get("since") {
         Some(s) if !s.is_empty() => s.clone(),
         _ => match state.live.snapshot(&state.fb_device, Duration::ZERO) {
-            Ok((_, frame)) => frame.hash.clone(),
+            Ok(frame) => frame.hash.clone(),
             Err(_) => {
                 if client != "web" {
                     state.log_activity(client, "wait", "framebuffer unavailable", 503, started);
@@ -1032,7 +1030,7 @@ fn handle_press(
             return write_error(writer, "500 Internal Server Error", e);
         }
     };
-    let rotate = state.rotate_override.unwrap_or(fb_info.rotate);
+    let rotate = state.rotate_override.unwrap_or(0);
     let (px, py) = match resolve_xy(body.x, body.y, body.nx, body.ny, &fb_info, rotate) {
         Ok(v) => v,
         Err(e) => {
@@ -1107,7 +1105,7 @@ fn handle_swipe(
             return write_error(writer, "500 Internal Server Error", e);
         }
     };
-    let rotate = state.rotate_override.unwrap_or(fb_info.rotate);
+    let rotate = state.rotate_override.unwrap_or(0);
     let (dw, dh) = fb::rotated_dims(fb_info.width, fb_info.height, rotate);
 
     let (px1, py1, px2, py2) = if let Some(dir) = &body.direction {
@@ -1215,7 +1213,7 @@ fn handle_pinch(
             return write_error(writer, "500 Internal Server Error", e);
         }
     };
-    let rotate = state.rotate_override.unwrap_or(fb_info.rotate);
+    let rotate = state.rotate_override.unwrap_or(0);
     let center = body.x.is_none() && body.y.is_none() && body.nx.is_none() && body.ny.is_none();
     let point = if center {
         (Some(0.5), Some(0.5))
@@ -1407,7 +1405,7 @@ fn handle_repaint(
             .live
             .snapshot(&state.fb_device, Duration::ZERO)
             .ok()
-            .map(|(_, frame)| frame.hash.clone())
+            .map(|frame| frame.hash.clone())
     } else {
         None
     };

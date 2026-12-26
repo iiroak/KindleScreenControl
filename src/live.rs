@@ -18,7 +18,6 @@ pub struct LiveScreen {
 struct Sample {
     read_at: Instant,
     active_at: Instant,
-    rotation: u32,
     frame: Arc<RawFrame>,
 }
 
@@ -34,7 +33,7 @@ fn interval(idle: Duration) -> Duration {
 impl LiveScreen {
     // Capture under one lock. Encoding and socket writes never hold it.
     fn read<'a>(&self, slot: &'a mut Option<Sample>, device: &str) -> io::Result<&'a Sample> {
-        let (info, frame) = fb::capture_gray_frame(device, false)?;
+        let (_, frame) = fb::capture_gray_frame(device, false)?;
         let now = Instant::now();
         if let Some(old) = slot.as_mut().filter(|s| s.frame.hash == frame.hash) {
             old.read_at = now;
@@ -42,7 +41,6 @@ impl LiveScreen {
             *slot = Some(Sample {
                 read_at: now,
                 active_at: now,
-                rotation: info.rotate,
                 frame: Arc::new(frame),
             });
             self.wake.notify_all();
@@ -109,13 +107,13 @@ impl LiveScreen {
         self.wake.notify_all();
     }
 
-    pub fn snapshot(&self, device: &str, max_age: Duration) -> io::Result<(u32, Arc<RawFrame>)> {
+    pub fn snapshot(&self, device: &str, max_age: Duration) -> io::Result<Arc<RawFrame>> {
         let mut slot = self.sample.lock().unwrap_or_else(|e| e.into_inner());
         let sample = match slot.as_ref() {
             Some(s) if s.read_at.elapsed() < max_age => s,
             _ => self.read(&mut slot, device)?,
         };
-        Ok((sample.rotation, sample.frame.clone()))
+        Ok(sample.frame.clone())
     }
 
     // Limit retained images to the viewer's fixed scales. Arbitrary API

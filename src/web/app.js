@@ -427,6 +427,18 @@ function presentModel() {
   ctx.drawImage(sourceCanvas, (w - dw) / 2, (h - dh) / 2, dw, dh);
 }
 
+// Clockwise turn of the whole device. A rotated capture turns the case with it.
+// A natively landscape framebuffer does not say which way the reader is held, so
+// place its lower bezel on the right.
+function caseTurn() {
+  const fb = info?.fb;
+  const turn = ((fb?.rotate || 0) + (fb?.width > fb?.height ? 270 : 0)) % 360;
+  if (!frame) return turn;
+  // The frame is newer than the polled info, so its shape wins.
+  const landscape = frame.width > frame.height;
+  return (turn % 180 === 90) === landscape ? turn : landscape ? 270 : 0;
+}
+
 let lastModel;
 function updateModel() {
   const model = activeModel();
@@ -441,17 +453,26 @@ function updateModel() {
   const height = width * ratio * p.h / p.w;
   const bottom = 1 - height - p.top;
   const logo = 1 - bottom * .57;
-  const viewRatio = frame && (!model || frame.width > frame.height)
-    ? frame.width / frame.height * height / width : ratio;
-  reader.style.setProperty('--ratio', viewRatio);
+  const turn = caseTurn();
+  const sideways = turn % 180 === 90;
+  const portraitRatio = frame && !model
+    ? Math.min(frame.width, frame.height) / Math.max(frame.width, frame.height) * height / width : ratio;
+  reader.style.setProperty('--ratio', sideways ? 1 / portraitRatio : portraitRatio);
+  reader.style.setProperty('--turn', turn + 'deg');
+  reader.dataset.sideways = sideways;
+  // CSS insets run top, right, bottom, left. Each quarter turn shifts them by one.
+  const insets = [p.top, p.side, bottom, p.side];
+  const quarter = turn / 90;
+  reader.style.setProperty('--glass-inset',
+    insets.map((_, i) => insets[(i - quarter + 4) % 4] * 100 + '%').join(' '));
+  const radii = [p.radius / 5.2 + '%', p.radius / 7.2 + '%'];
+  reader.style.setProperty('border-radius', (sideways ? radii.reverse() : radii).join(' / '));
   const key = model || '12';
   if (key === lastModel) return;
   lastModel = key;
   reader.dataset.model = key;
   reader.style.setProperty('--size', p.height / PAPERWHITES[12].height);
-  reader.style.setProperty('--glass-inset', [p.top, p.side, bottom].map(n => n * 100 + '%').join(' '));
   reader.style.setProperty('--logo-y', logo * 100 + '%');
-  reader.style.setProperty('border-radius', p.radius / 5.2 + '% / ' + p.radius / 7.2 + '%');
   document.querySelectorAll('#caseShape rect').forEach((rect, i) => rect.setAttribute('rx', p.radius - i * 1.8));
   $('graphite').setAttribute('cx', key === '11' ? '.47' : '.19');
   $('modelPreview').style.setProperty('aspect-ratio', ratio);

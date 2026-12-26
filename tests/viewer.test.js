@@ -314,6 +314,28 @@ test('Paperwhite profiles match native and rotated resolutions and persist overr
   assert.equal(storage.has('ksc.model'), false);
 });
 
+test('the case turns with rotated and natively landscape captures', () => {
+  const {context, element} = viewer();
+  const props = {};
+  element('reader').style.setProperty = (name, value) => { props[name] = value; };
+  const show = (fb, width, height) => {
+    context.fixture = {fb, frame:width && {width, height, scale:1}};
+    vm.runInContext('info = {fb:fixture.fb}; frame = fixture.frame; updateModel()', context);
+    const inset = props['--glass-inset'].split(' ').map(parseFloat);
+    // The widest bezel carries the logo: 0 top, 1 right, 2 bottom, 3 left.
+    return [props['--turn'], inset.indexOf(Math.max(...inset)), props['--ratio'] > 1];
+  };
+  const native = rotate => ({width:1236, height:1648, rotate});
+  assert.deepEqual(show(native(0), 1236, 1648), ['0deg', 2, false]);
+  assert.deepEqual(show(native(90), 1648, 1236), ['90deg', 3, true]);
+  assert.deepEqual(show(native(180), 1236, 1648), ['180deg', 0, false]);
+  assert.deepEqual(show(native(270), 1648, 1236), ['270deg', 1, true]);
+  assert.deepEqual(show({width:1648, height:1236, rotate:0}, 1648, 1236), ['270deg', 1, true]);
+  // A frame can arrive before the info that explains its shape.
+  assert.deepEqual(show(native(0), 1648, 1236), ['270deg', 1, true]);
+  assert.deepEqual(show(undefined, 1236, 1648), ['0deg', 2, false]);
+});
+
 test('storage shows used and available space and accepts older servers', () => {
   const {context, element} = viewer({language:'en'});
   context.renderStorage({total_bytes:13600000000, used_bytes:5100000000, available_bytes:8500000000});
