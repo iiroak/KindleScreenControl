@@ -266,6 +266,30 @@ fn managed_install(root: &Path) -> Result<bool> {
         .any(|line| line.trim() == "exec /var/local/kmc/bin/kpm launch kindle-screen-control"))
 }
 
+// Kindle's fsp returns EXDEV when moving into documents, even though
+// stat reports the same device. Keep the old launcher intact until a
+// complete copy can be renamed inside its own directory. The source
+// lives in the update workspace and is cleaned up with it.
+fn replace_file(source: &Path, target: &Path) -> io::Result<()> {
+    match fs::rename(source, target) {
+        Err(err) if err.kind() == io::ErrorKind::CrossesDevices => {
+            let dir = target.parent().ok_or(io::ErrorKind::InvalidInput)?;
+            let mut input = File::open(source)?;
+            let mut local = tempfile::Builder::new()
+                .prefix(".ksc-update-")
+                .tempfile_in(dir)?;
+            io::copy(&mut input, &mut local)?;
+            local
+                .as_file()
+                .set_permissions(input.metadata()?.permissions())?;
+            local.as_file().sync_all()?;
+            local.persist(target).map_err(|e| e.error)?;
+            Ok(())
+        }
+        result => result,
+    }
+}
+
 fn apply(root: &Path, staged: &Path, package: &Path, managed: bool, kpm: &Path) -> Result<()> {
     if managed {
         let status = Command::new(kpm)
@@ -297,7 +321,9 @@ fn apply(root: &Path, staged: &Path, package: &Path, managed: bool, kpm: &Path) 
         }
     } else {
         for name in files(false) {
-            fs::rename(staged.join(name), root.join(name))?;
+            replace_file(&staged.join(name), &root.join(name)).inspect_err(|err| {
+                eprintln!("Update failed replacing {name}: {err}");
+            })?;
         }
     }
     Ok(())
@@ -358,7 +384,9 @@ fn replace(
         let saved = backup.join(name);
         let target = root.join(name);
         if saved.exists() {
-            failed |= fs::rename(saved, target).is_err();
+            failed |= replace_file(&saved, &target)
+                .inspect_err(|err| eprintln!("Update failed restoring {name}: {err}"))
+                .is_err();
         } else if target.exists() {
             failed |= fs::remove_file(target).is_err();
         }
@@ -573,6 +601,39 @@ mod tests {
                 "port = 7123"
             );
         }
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn launcher_crosses_filesystems_on_install_and_rollback() {
+        use std::os::unix::fs::{MetadataExt, symlink};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let Ok(docs) = tempfile::tempdir_in("/dev/shm") else {
+            return;
+        };
+        if root.metadata().unwrap().dev() == docs.path().metadata().unwrap().dev() {
+            return;
+        }
+        symlink(docs.path(), root.join("documents")).unwrap();
+        let paths = setup(root, false);
+        let p = package(root);
+        for fail in [true, false] {
+            let work = root.join(if fail { "bad" } else { "good" });
+            let new = work.join("new");
+            stage(&p, &new, NEXT, false).unwrap();
+            if fail {
+                fs::remove_file(new.join(BOOK)).unwrap();
+            }
+            let result = replace(&paths, &work, &p, false, Path::new("unused"));
+            assert_eq!(result, if fail { Err(Error::Install) } else { Ok(()) });
+            assert_eq!(
+                fs::read_to_string(root.join(BOOK)).unwrap(),
+                if fail { "old" } else { "standalone" }
+            );
+            assert_eq!(fs::read_dir(docs.path()).unwrap().count(), 1);
+        }
+        assert_eq!(root.join(BOOK).metadata().unwrap().mode() & 0o777, 0o755);
     }
 
     #[test]

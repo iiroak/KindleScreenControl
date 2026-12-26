@@ -3,7 +3,7 @@ members = ["ksc-ui"]
 
 [package]
 name = "kscd"
-version = "2026.12.25-2"
+version = "2026.12.25-3"
 edition = "2021"
 description = "Open-source screen capture, evdev input injection, and debugging daemon for modern Kindle e-readers"
 license = "GPL-3.0-only"
