@@ -127,7 +127,9 @@ Para integrar el control en tus propias pruebas puedes importar [`ksc_lib.py`](c
 
 ## Consola del navegador
 
-`scripts/browser-console.sh` guarda la consola JavaScript del navegador del Kindle (mensajes `console.*` y errores no capturados) en un registro que KindleScreenControl puede leer. No viene en los paquetes de la publicación. Se ejecuta por SSH desde una copia del repositorio y no instala nada:
+El visor web muestra la consola JavaScript del navegador del Kindle (mensajes `console.*` y errores no capturados). Abre **Registros**, elige **Consola del navegador** y pulsa **Activar captura**; después abre el navegador en el Kindle. Los mensajes nuevos aparecen solos. `ksc logs browser` lee los mismos mensajes, y `GET`/`POST /api/browser-console` (`{"enabled": true}`) consulta o cambia la captura.
+
+El mismo interruptor se puede usar por SSH desde una copia del repositorio, sin el servicio:
 
 ```bash
 ssh root@<ip-del-kindle> 'sh -s on' < scripts/browser-console.sh

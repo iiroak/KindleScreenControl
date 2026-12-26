@@ -171,7 +171,9 @@ See [skills/kindle-screen-control/SKILL.md](skills/kindle-screen-control/SKILL.m
 
 ## Browser console
 
-`scripts/browser-console.sh` records the Kindle browser's JavaScript console (`console.*` messages and uncaught errors) in a log that KindleScreenControl can read. It is not part of the release packages. Run it over SSH from a checkout; nothing is installed:
+The web viewer shows the Kindle browser's JavaScript console (`console.*` messages and uncaught errors). Open **Logs**, choose **Browser console** and select **Start capture**; then open the browser on the Kindle. New messages appear on their own. `ksc logs browser` reads the same messages, and `GET`/`POST /api/browser-console` (`{"enabled": true}`) reports or changes the capture.
+
+The same switch is available over SSH from a checkout, without the daemon:
 
 ```bash
 ssh root@<kindle-ip> 'sh -s on' < scripts/browser-console.sh

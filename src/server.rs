@@ -15,6 +15,7 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
 use crate::activity::ActivityLog;
+use crate::browser;
 use crate::fb::{self, FrameOptions};
 use crate::input::{self, InputDevices, TouchDeviceInfo};
 use crate::live::{Encoded, LiveScreen};
@@ -210,6 +211,17 @@ fn handle_connection(stream: TcpStream, state: AppState) -> io::Result<()> {
             handle_screen_wait(&mut writer, &req, &state, &client, started)
         }
         ("GET", "/api/logs") => handle_logs(&mut writer, &req, &state, &client, started),
+        ("GET", "/api/browser-console") => write_json(
+            &mut writer,
+            "200 OK",
+            &match browser::state() {
+                Ok(console) => console_body(&console),
+                Err(err) => serde_json::json!({"ok": true, "available": false, "error": err}),
+            },
+        ),
+        ("POST", "/api/browser-console") => {
+            handle_browser_console(&mut writer, &req, &state, &client, started)
+        }
         ("GET", "/api/events") => handle_events(
             &mut writer,
             &state,
@@ -698,6 +710,68 @@ fn handle_screen_wait(
     )
 }
 
+#[derive(Deserialize)]
+struct ConsoleReq {
+    enabled: bool,
+}
+
+fn console_body(console: &browser::Console) -> serde_json::Value {
+    serde_json::json!({
+        "ok": true,
+        "available": true,
+        "enabled": console.enabled,
+        "path": console.path,
+    })
+}
+
+fn handle_browser_console(
+    writer: &mut TcpStream,
+    req: &HttpRequest,
+    state: &AppState,
+    client: &str,
+    started: Instant,
+) -> io::Result<()> {
+    let body: ConsoleReq = match parse_json_body(writer, req) {
+        Ok(body) => body,
+        Err(res) => return res,
+    };
+    let action = if body.enabled { "on" } else { "off" };
+    match browser::set(body.enabled) {
+        Ok(console) => {
+            state.log_activity(client, "browser-console", action, 200, started);
+            write_json(writer, "200 OK", &console_body(&console))
+        }
+        Err(err) => {
+            state.log_activity(client, "browser-console", action, 409, started);
+            write_error(writer, "409 Conflict", err)
+        }
+    }
+}
+
+/// `path=browser`: the console messages of the capture log, wherever it lives.
+fn read_browser_log(
+    lines: usize,
+    grep: Option<&str>,
+    since_bytes: Option<u64>,
+) -> io::Result<sysinfo::LogTail> {
+    let console = browser::state().map_err(io::Error::other)?;
+    let mut out = match sysinfo::read_log_tail_since(&console.path, 2000, None, since_bytes) {
+        Ok(out) => out,
+        // Capture has never been turned on since the last reboot.
+        Err(e) if e.kind() == io::ErrorKind::NotFound => sysinfo::LogTail {
+            lines: Vec::new(),
+            size: Some(0),
+            truncated: false,
+        },
+        Err(e) => return Err(e),
+    };
+    let mut kept = browser::console_records(out.lines);
+    kept.retain(|line| line.contains(grep.unwrap_or_default()));
+    kept.drain(..kept.len().saturating_sub(lines.clamp(1, 2000)));
+    out.lines = kept;
+    Ok(out)
+}
+
 fn handle_logs(
     writer: &mut TcpStream,
     req: &HttpRequest,
@@ -755,7 +829,12 @@ fn handle_logs(
         })
     };
 
-    match sysinfo::read_log_tail_since(path, lines, grep, since_bytes) {
+    let tail = if path == "browser" {
+        read_browser_log(lines, grep, since_bytes)
+    } else {
+        sysinfo::read_log_tail_since(path, lines, grep, since_bytes)
+    };
+    match tail {
         Ok(out) => {
             if client != "web" {
                 let extra = format_grep().unwrap_or_default();

@@ -194,6 +194,8 @@ details[open] > summary .icon:last-child { transform: rotate(90deg) }
 #logForm { display: grid; grid-template-columns: minmax(0,1fr); margin: 0 }
 #logForm > * { min-width: 0; width: 100% }
 #logForm button { justify-content: center }
+#logForm button[hidden] { display: none }
+#consoleNote { margin: 8px 0 0; font-size: 12px; color: var(--muted) }
 #info { margin-top: 0 }
 dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px 15px; font-size: 13px; margin-top: 14px }
 dl.tech-group { margin-top: 12px }

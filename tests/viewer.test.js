@@ -300,6 +300,32 @@ test('requests identify web client and live activity appends with grep and place
   assert.equal(element('logs').textContent.split('\n').length, 2);
 });
 
+test('browser console source shows its switch and reads the log', async () => {
+  const {context, requests, element} = viewer({language:'en'});
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  element('logPanel').open = true;
+  element('path').value = 'browser';
+  const load = context.logs();
+  assert.equal(requests[0].url, '/api/browser-console');
+  requests[0].resolve(Response.json({ok:true, available:true, enabled:false, path:'/tmp/ksc-browser.log'}));
+  await tick();
+  assert.match(requests[1].url, /^\/api\/logs\?path=browser&/);
+  requests[1].resolve(Response.json({ok:true, lines:[]}));
+  await load;
+  assert.equal(element('consoleToggle').hidden, false);
+  assert.equal(element('consoleToggle').textContent, 'Start capture');
+  assert.equal(element('logs').textContent, 'Capture is off.');
+
+  assert.equal(context.formatConsole([
+    '[1:1:1226/155323.6:INFO:CONSOLE(1)] "two', 'lines", source: http://example/app.js (12)',
+    '[1:1:1226/155324.0:INFO:CONSOLE(1)] "inline", source: data:text/html,<p> x (1)',
+  ].join('\n')), '15:53:23  two\nlines  (http://example/app.js:12)\n15:53:24  inline  (data::1)');
+
+  element('path').value = '/var/log/messages';
+  context.logs();
+  assert.equal(element('consoleToggle').hidden, true);
+});
+
 test('Paperwhite profiles match native and rotated resolutions and persist overrides', () => {
   const {context, element, storage} = viewer();
   for (const [model, w, h] of [['10',1072,1448], ['11',1236,1648], ['12',1272,1696]]) {
