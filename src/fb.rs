@@ -144,7 +144,10 @@ pub struct FbInfo {
     pub bpp: u32,
     pub stride: u32,
     pub grayscale: u32,
+    /// Clockwise rotation applied to captures and taps. Zero unless overridden.
     pub rotate: u32,
+    /// Panel orientation reported by the driver, in degrees. Diagnostic only.
+    pub driver_rotate: u32,
     pub smem_len: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pixel_format: Option<String>,
@@ -245,8 +248,11 @@ fn query_fb_info_file(device: &str, file: &File) -> io::Result<FbInfo> {
             bpp: vinfo.bits_per_pixel,
             stride,
             grayscale: vinfo.grayscale,
+            // The driver already accounts for its own rotation: apps draw upright into
+            // xres by yres. Applying vinfo.rotate again would turn the capture sideways.
+            rotate: 0,
             // Linux FB_ROTATE_* values are quarter turns. Some drivers return degrees.
-            rotate: match vinfo.rotate {
+            driver_rotate: match vinfo.rotate {
                 turns @ 0..=3 => turns * 90,
                 degrees => degrees % 360,
             },
@@ -274,7 +280,6 @@ fn fast_frame_hash(data: &[u8], info: &FbInfo) -> String {
     };
     mix(info.width);
     mix(info.height);
-    mix(info.rotate);
     let (words, tail) = data.as_chunks::<4>();
     for word in words {
         mix(u32::from_le_bytes(*word));
@@ -564,6 +569,7 @@ mod tests {
             yoffset: 0,
             grayscale: 1,
             rotate: 0,
+            driver_rotate: 0,
             smem_len: 0,
             pixel_format: None,
             color_layout: None,

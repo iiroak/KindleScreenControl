@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "debug/kscd"
 
 # Native width, height, fbdev rotation, one colored pixel, expected grayscale.
+# The driver's rotation is already part of width x height and must not be reapplied.
 CASES = [
     (600, 800, 0, b"\xa7", 167),
     (1072, 1448, 1, b"\x00\xf8", 76),           # RGB565 red
@@ -44,6 +45,10 @@ class CompatibilityTests(unittest.TestCase):
             for case in CASES:
                 with self.subTest(layout=case):
                     self.check_layout(shim, *case)
+            # Only an explicit --rotate turns captures and taps, whatever the driver says.
+            for override in (0, 90, 180, 270):
+                with self.subTest(override=override):
+                    self.check_layout(shim, 1236, 1648, 3, b"\x51", 81, override)
 
     def request(self, path, body=None):
         conn = http.client.HTTPConnection(*self.addr, timeout=10)
@@ -58,7 +63,7 @@ class CompatibilityTests(unittest.TestCase):
         finally:
             conn.close()
 
-    def check_layout(self, shim, width, height, rotation, pixel, gray):
+    def check_layout(self, shim, width, height, rotation, pixel, gray, override=None):
         # Display the second page with a padded stride and a nonzero xoffset.
         # A marker at its last visible pixel catches misaligned or short reads.
         bpp = len(pixel) * 8
@@ -80,7 +85,8 @@ class CompatibilityTests(unittest.TestCase):
                    KSCD_TOKEN=self.token)
         with subprocess.Popen(
             [BIN, "--bind", "%s:%d" % self.addr, "--fb", display,
-             "--key", "/dev/null", "--touch", touch],
+             "--key", "/dev/null", "--touch", touch,
+             *(() if override is None else ("--rotate", str(override)))],
             env=env, stdout=subprocess.DEVNULL,
         ) as proc:
             try:
@@ -94,9 +100,10 @@ class CompatibilityTests(unittest.TestCase):
                         time.sleep(.02)
                 else:
                     self.fail("Local daemon did not start")
-                degrees = rotation * 90 if rotation < 4 else rotation
+                degrees = override or 0
                 self.assertEqual((fb["width"], fb["height"], fb["stride"], fb["bpp"], fb["rotate"]),
                                  (width, height, stride, bpp, degrees))
+                self.assertEqual(fb["driver_rotate"], rotation * 90 if rotation < 4 else rotation)
                 axes = info["input"]["touch"]
                 self.assertTrue(axes["estimated_x"] and axes["estimated_y"])
                 self.assertEqual((axes["max_x"], axes["max_y"]), (width - 1, height - 1))

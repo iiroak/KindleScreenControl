@@ -29,7 +29,7 @@ fn print_usage() {
            --fb <PATH>         Framebuffer device (default: /dev/fb0)\n\
            --touch <PATH>      Override touchscreen evdev device\n\
            --key <PATH>        Override power key evdev device\n\
-           --rotate <DEG>      Override display rotation (0, 90, 180, 270)\n\
+           --rotate <DEG>      Rotate captures and taps clockwise (0, 90, 180, 270; default 0)\n\
            --token <SECRET>    Require Bearer or ?token= auth on /api/*\n\
            --info              Print detected device JSON and exit\n\
            --diag              Print sanitized diagnostic JSON (no IP) and exit\n\
