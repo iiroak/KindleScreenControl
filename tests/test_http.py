@@ -128,6 +128,15 @@ class HttpTests(unittest.TestCase):
         for rejected in [fifo, link, "/tmp/../etc/hosts", "/etc/hosts"]:
             self.request(f"/api/logs?path={rejected}", 400)
 
+    @unittest.skipIf(Path("/usr/bin/browser").exists(), "Never touch a real launcher")
+    def test_browser_console_off_a_kindle(self):
+        state = json.loads(self.request("/api/browser-console"))
+        self.assertFalse(state["available"])
+        self.request("/api/browser-console", 409, body={"enabled": True})
+        self.request("/api/browser-console", 401, auth=False, body={"enabled": True})
+        self.request("/api/browser-console", 403, body={"enabled": True}, Origin="http://evil.example")
+        self.request("/api/logs?path=browser", 400)
+
     def test_activity_log_records_cli_and_redacts_token(self):
         self.request("/api/logs?path=activity", 401, auth=False)
         self.cli("health")

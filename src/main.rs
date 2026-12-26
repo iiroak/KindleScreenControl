@@ -3,6 +3,7 @@
 //! KindleScreenControl daemon (`kscd`).
 
 mod activity;
+mod browser;
 mod delta;
 mod fb;
 mod input;

@@ -45,6 +45,7 @@ stop_browser() {
 }
 
 turn_on() {
+    [ -f "$LAUNCHER" ] && command -v lipc-set-prop >/dev/null || fail "No Kindle browser on this device."
     if is_on; then echo "Already on."; return 0; fi
     ! grep -q " $LAUNCHER " /proc/mounts || fail "Something else is mounted on $LAUNCHER."
     command=$(sqlite3 /var/local/appreg.db "select value from properties where handlerId='com.lab126.browser' and name='command'") || command=
@@ -93,6 +94,10 @@ case "${1:-}" in
     on) turn_on; status ;;
     off) turn_off; status ;;
     status) status ;;
+    state) # for kscd: on or off, then the log path
+        [ -f "$LAUNCHER" ] || fail "No Kindle browser on this device."
+        if is_on; then echo on; else echo off; fi
+        host_log "$LAUNCHER" ;;
     patch) patch_launcher "$2" ;;
     log-path) host_log "$2" ;;
     *) fail "Usage: browser-console.sh on|off|status" ;;

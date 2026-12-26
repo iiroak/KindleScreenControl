@@ -160,6 +160,7 @@
       <form id="logForm">
         <select id="path" aria-label="Archivo">
           <option value="activity">Actividad (CLI / API)</option>
+          <option value="browser">Consola del navegador</option>
           <option value="/mnt/us/sakurareader/sakura.log">SakuraReader</option>
           <option value="/mnt/us/sakurareader/crash.log">Fallos de SakuraReader</option>
           <option value="/var/log/Xorg.0.log">Xorg</option>
@@ -169,7 +170,9 @@
         </select>
         <input id="grep" placeholder="Filtrar líneas" aria-label="Filtrar líneas" type="search">
         <button type="submit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#refresh"/></svg>Actualizar</button>
+        <button type="button" id="consoleToggle" hidden></button>
       </form>
+      <p id="consoleNote" hidden>Activar o desactivar la captura cierra el navegador del Kindle; vuelve a abrirlo. El registro incluye las direcciones de las páginas.</p>
       <pre id="logs" tabindex="0" aria-label="Salida del registro"></pre>
     </details>
   </aside>

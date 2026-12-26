@@ -24,22 +24,22 @@ Consulta la [matriz por modelo y firmware](COMPATIBILITY.md) y los [resultados e
 
 ## Instalación
 
-La versión **2026.12.26-1** usa la fecha local de Santiago. Las revisiones del mismo día llevan un guion y un número consecutivo. Los Kindle de 11.ª y 12.ª generación comparten binarios ARMv7 hard-float. Esta publicación y los scripts de KPM aún requieren pruebas físicas.
+La versión **2026.12.26-2** usa la fecha local de Santiago. Las revisiones del mismo día llevan un guion y un número consecutivo. Los Kindle de 11.ª y 12.ª generación comparten binarios ARMv7 hard-float. Esta publicación y los scripts de KPM aún requieren pruebas físicas.
 
-Elige un solo método porque los tres comparten archivos. Guarda una copia de `config.toml` antes de cambiar de método. Comprueba la descarga con [SHA256SUMS](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-1/SHA256SUMS). Usa una red de confianza. De forma predeterminada, cualquier persona que alcance el puerto 6789 puede controlar el lector.
+Elige un solo método porque los tres comparten archivos. Guarda una copia de `config.toml` antes de cambiar de método. Comprueba la descarga con [SHA256SUMS](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-2/SHA256SUMS). Usa una red de confianza. De forma predeterminada, cualquier persona que alcance el puerto 6789 puede controlar el lector.
 
 ### Por USB
 
-1. Descarga [KindleScreenControl-v2026.12.26-1-kindle.zip](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-1/KindleScreenControl-v2026.12.26-1-kindle.zip) o [compila desde el código](#compilar-para-kindle).
+1. Descarga [KindleScreenControl-v2026.12.26-2-kindle.zip](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-2/KindleScreenControl-v2026.12.26-2-kindle.zip) o [compila desde el código](#compilar-para-kindle).
 2. Conecta el Kindle por USB y descomprime el ZIP en la raíz de la unidad. Comprueba que `documents/KindleScreenControl.sh` y `kindle-screen-control/bin/` queden directamente bajo esa raíz.
 3. Expulsa el Kindle de forma segura y abre **Kindle Screen Control** desde la Biblioteca.
 
 ### Por KPM
 
-Con [KPM](https://github.com/KindleModding/KPM) instalado, copia [kindle-screen-control_2026.12.26-1_kindlehf.kpkg](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-1/kindle-screen-control_2026.12.26-1_kindlehf.kpkg) a la raíz de la unidad **sin descomprimir**. Expulsa la unidad y ejecuta estos comandos en una terminal del Kindle.
+Con [KPM](https://github.com/KindleModding/KPM) instalado, copia [kindle-screen-control_2026.12.26-2_kindlehf.kpkg](https://github.com/iiroak/KindleScreenControl/releases/download/v2026.12.26-2/kindle-screen-control_2026.12.26-2_kindlehf.kpkg) a la raíz de la unidad **sin descomprimir**. Expulsa la unidad y ejecuta estos comandos en una terminal del Kindle.
 
 ```sh
-/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.26-1_kindlehf.kpkg
+/var/local/kmc/bin/kpm install file:///mnt/us/kindle-screen-control_2026.12.26-2_kindlehf.kpkg
 /var/local/kmc/bin/kpm launch kindle-screen-control
 ```
 
@@ -58,7 +58,7 @@ Abre la aplicación en la Biblioteca. La [guía de pruebas](TESTING.md) también
 
 ## Actualizar desde el Kindle
 
-Si tu versión no reconoce revisiones con guion o si una instalación USB/SSH de `2026.12.25-1` o `2026.12.25-2` muestra «Update incomplete», detén el servicio y cierra la app. Instala **v2026.12.26-1** una vez por el mismo método y conserva tu `config.toml`. El actualizador corregido puede reemplazar el acceso de la Biblioteca aunque el Kindle trate `documents` como otro sistema de archivos.
+Si tu versión no reconoce revisiones con guion o si una instalación USB/SSH de `2026.12.25-1` o `2026.12.25-2` muestra «Update incomplete», detén el servicio y cierra la app. Instala **v2026.12.26-2** una vez por el mismo método y conserva tu `config.toml`. El actualizador corregido puede reemplazar el acceso de la Biblioteca aunque el Kindle trate `documents` como otro sistema de archivos.
 
 Al abrir la aplicación, el Kindle consulta en segundo plano la [última publicación estable de GitHub](https://github.com/iiroak/KindleScreenControl/releases/latest) por HTTPS. Si no hay conexión, puedes seguir usando la aplicación. Para repetir la consulta, abre **Acerca de → Buscar actualizaciones**.
 
@@ -127,7 +127,9 @@ Para integrar el control en tus propias pruebas puedes importar [`ksc_lib.py`](c
 
 ## Consola del navegador
 
-`scripts/browser-console.sh` guarda la consola JavaScript del navegador del Kindle (mensajes `console.*` y errores no capturados) en un registro que KindleScreenControl puede leer. No viene en los paquetes de la publicación. Se ejecuta por SSH desde una copia del repositorio y no instala nada:
+El visor web muestra la consola JavaScript del navegador del Kindle (mensajes `console.*` y errores no capturados). Abre **Registros**, elige **Consola del navegador** y pulsa **Activar captura**; después abre el navegador en el Kindle. Los mensajes nuevos aparecen solos. `ksc logs browser` lee los mismos mensajes, y `GET`/`POST /api/browser-console` (`{"enabled": true}`) consulta o cambia la captura.
+
+El mismo interruptor se puede usar por SSH desde una copia del repositorio, sin el servicio:
 
 ```bash
 ssh root@<ip-del-kindle> 'sh -s on' < scripts/browser-console.sh
@@ -177,9 +179,9 @@ La herramienta anterior enviaba los gestos a través de X11. Cuando una aplicaci
 
 La [app del Kindle](ksc-ui/) está escrita en Rust y Slint. Permite gestionar el servicio `kscd` en español o inglés y guarda los ajustes en `/mnt/us/kindle-screen-control/config.toml`.
 
-### De la versión 0.1.0 a la 2026.12.26-1
+### De la versión 0.1.0 a la 2026.12.26-2
 
-Durante las pruebas en el Paperwhite se observó que algunos toques aparecían en Linux pero Xorg los ignoraba. La versión 2026.12.26-1 reutiliza los identificadores de contacto del controlador `pt_mt` al levantar el dedo. La [auditoría](docs/PW12.md) documenta cómo se comprobó el cambio y qué fallos de Xorg siguen sin explicación.
+Durante las pruebas en el Paperwhite se observó que algunos toques aparecían en Linux pero Xorg los ignoraba. La versión 2026.12.26-2 reutiliza los identificadores de contacto del controlador `pt_mt` al levantar el dedo. La [auditoría](docs/PW12.md) documenta cómo se comprobó el cambio y qué fallos de Xorg siguen sin explicación.
 
 Esta versión también incorpora la app de control en el lector, paquetes USB y KPM, actualizaciones parciales de imagen y el comando `act` para reunir gesto, captura y registros. Si mantienes un cliente de la 0.1.0, descarta los valores de `X-Frame-Hash` guardados al actualizar.
 

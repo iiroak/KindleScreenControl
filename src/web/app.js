@@ -101,6 +101,14 @@ const english = {
   "RAM disponible": "Available RAM",
   "Registros": "Logs",
   "Actividad (CLI / API)": "Activity (CLI / API)",
+  "Consola del navegador": "Browser console",
+  "Activar captura": "Start capture",
+  "Desactivar captura": "Stop capture",
+  "La captura está desactivada.": "Capture is off.",
+  "Sin mensajes todavía. Abre una página en el navegador del Kindle.": "No messages yet. Open a page in the Kindle browser.",
+  "La consola no está disponible en este equipo. ": "The console is not available on this device. ",
+  "No se pudo cambiar la captura. ": "Could not change the capture. ",
+  "Activar o desactivar la captura cierra el navegador del Kindle; vuelve a abrirlo. El registro incluye las direcciones de las páginas.": "Starting or stopping capture closes the Kindle browser; open it again. The log includes page addresses.",
   "Sin actividad registrada todavía.": "No activity recorded yet.",
   "Fallos de SakuraReader": "SakuraReader crashes",
   "Xorg anterior": "Previous Xorg",
@@ -837,8 +845,28 @@ function appendActivity(entry) {
   }
   if (nearBottom) output.scrollTop = output.scrollHeight;
 }
-async function logs(e) {
+// Chromium's `[pid:tid:date/time:LEVEL:CONSOLE(n)] "text", source: url (line)`
+// shown as time, text and where it came from.
+function formatConsole(text) {
+  return text.replace(/^\[\d+:\d+:\d{4}\/(\d\d)(\d\d)(\d\d)\.\d+:\w+:CONSOLE\(\d+\)\] "([\s\S]*?)", source: (.*) \((\d+)\)$/gm,
+    (_, h, m, s, message, source, line) => {
+      const short = source.startsWith('data:') ? 'data:' : source.length > 60 ? '…' + source.slice(-59) : source;
+      return `${h}:${m}:${s}  ${message}` + (short ? `  (${short}:${line})` : '');
+    });
+}
+let consoleEnabled = false;
+let consoleTimer;
+function showConsoleControls(state) {
+  const available = Boolean(state?.available);
+  consoleEnabled = available && state.enabled;
+  $('consoleToggle').hidden = $('consoleNote').hidden = !available;
+  $('consoleToggle').textContent = t(consoleEnabled ? 'Desactivar captura' : 'Activar captura');
+}
+// `quiet` is the automatic refresh of the browser console: no placeholder and
+// no jump away from what the user is reading.
+async function logs(e, quiet = false) {
   e?.preventDefault();
+  clearTimeout(consoleTimer);
   logRequest?.abort();
   const controller = new AbortController();
   logRequest = controller;
@@ -846,30 +874,66 @@ async function logs(e) {
   const output = $('logs');
   const path = $('path').value;
   const filter = $('grep').value;
-  output.textContent = t('Leyendo…');
-  logPlaceholder = true;
+  const follow = !quiet || output.scrollHeight - output.scrollTop - output.clientHeight < 40;
+  if (!quiet) {
+    output.textContent = t('Leyendo…');
+    logPlaceholder = true;
+    showConsoleControls();
+  }
   const params = new URLSearchParams({path, lines:150, grep:filter});
   try {
-    const data = await request('logs?' + params, {signal:controller.signal});
-    if (data.lines.length) {
-      output.textContent = data.lines.join('\n');
-      logPlaceholder = false;
-    } else {
-      output.textContent = t(path === 'activity' && !filter ? 'Sin actividad registrada todavía.' : 'No hay líneas para este filtro.');
-      logPlaceholder = true;
+    let unavailable = '';
+    if (path === 'browser') {
+      const state = await request('browser-console', {signal:controller.signal});
+      showConsoleControls(state);
+      if (!state.available) unavailable = t('La consola no está disponible en este equipo. ') + state.error;
     }
-    output.scrollTop = output.scrollHeight;
+    const data = unavailable ? {lines:[]} : await request('logs?' + params, {signal:controller.signal});
+    let empty = filter ? 'No hay líneas para este filtro.' : '';
+    if (!empty && path === 'activity') empty = 'Sin actividad registrada todavía.';
+    if (!empty && path === 'browser') {
+      empty = consoleEnabled ? 'Sin mensajes todavía. Abre una página en el navegador del Kindle.' : 'La captura está desactivada.';
+    }
+    let text = data.lines.length ? data.lines.join('\n') : unavailable || t(empty || 'No hay líneas para este filtro.');
+    if (path === 'browser') text = formatConsole(text);
+    logPlaceholder = !data.lines.length;
+    if (output.textContent !== text) {
+      output.textContent = text;
+      if (follow) output.scrollTop = output.scrollHeight;
+    }
   } catch (error) {
     if (controller === logRequest) {
       output.textContent = t('No se pudo leer el registro. ') + error.message;
       logPlaceholder = true;
     }
   } finally { clearTimeout(timer); }
+  if (controller === logRequest && path === 'browser' && consoleEnabled) scheduleConsole();
 }
+function scheduleConsole() {
+  consoleTimer = setTimeout(() => {
+    if (!$('logPanel').open || $('path').value !== 'browser') return;
+    if (document.hidden) scheduleConsole();
+    else logs(null, true);
+  }, 2000);
+}
+async function toggleConsole() {
+  clearTimeout(consoleTimer);
+  logRequest?.abort();
+  $('consoleToggle').disabled = true;
+  try {
+    await request('browser-console', {body:{enabled:!consoleEnabled}});
+    await logs();
+  } catch (error) {
+    $('logs').textContent = t('No se pudo cambiar la captura. ') + error.message;
+    logPlaceholder = true;
+  } finally { $('consoleToggle').disabled = false; }
+}
+$('consoleToggle').onclick = toggleConsole;
 
 $('logForm').onsubmit = $('path').onchange = logs;
 $('logPanel').ontoggle = () => {
   if (!$('logPanel').open) {
+    clearTimeout(consoleTimer);
     logRequest?.abort();
     return;
   }
